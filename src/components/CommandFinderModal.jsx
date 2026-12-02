@@ -131,18 +131,22 @@ export function CommandFinderModal({
           if (onExportCSV) onExportCSV()
         },
       },
-      {
-        id: 'action-admin',
-        type: 'action',
-        titleEn: isAdmin ? 'Exit Super Admin Mode' : 'Enter Super Admin Mode',
-        titleUr: isAdmin ? 'ایڈمن موڈ بند کریں' : 'سپر ایڈمن موڈ کھولیں',
-        icon: ShieldCheck,
-        category: 'Quick Actions',
-        action: () => {
-          onClose()
-          if (onToggleAdmin) onToggleAdmin()
-        },
-      },
+      ...(isAdmin && onToggleAdmin
+        ? [
+            {
+              id: 'action-admin',
+              type: 'action',
+              titleEn: 'Exit Super Admin Mode',
+              titleUr: 'ایڈمن موڈ بند کریں',
+              icon: ShieldCheck,
+              category: 'Quick Actions',
+              action: () => {
+                onClose()
+                onToggleAdmin()
+              },
+            },
+          ]
+        : []),
     ]
   }, [isDark, isUrdu, isAdmin, toggleTheme, setLang, onOpenBankDetails, onOpenReceiptUpload, onExportCSV, onToggleAdmin, onClose])
 

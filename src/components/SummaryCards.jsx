@@ -1,8 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { motion as Motion, useReducedMotion } from 'framer-motion'
 import gsap from 'gsap'
+import { Wallet, Receipt, CheckCircle2, AlertTriangle } from 'lucide-react'
 import { useLanguage } from '../context/LanguageContext'
 import RollingOdometer from './RollingOdometer'
+import VoiceReadoutButton from './VoiceReadoutButton'
 import { soundEffects } from '../utils/soundEffects'
 
 function CollectionGoalRing({ percent = 0, targetGoal = 300000, isUrdu = false }) {
@@ -78,7 +80,8 @@ export const SummaryCards = ({
   currency = 'PKR',
   settings = {},
   targetCollection,
-  isNoData = false
+  isNoData = false,
+  mode = 'detailed', // 'simplified' | 'detailed'
 }) => {
   const { lang, t, isRtl } = useLanguage()
   const shouldReduceMotion = useReducedMotion()
@@ -120,6 +123,24 @@ export const SummaryCards = ({
   // Monthly collection goal calculation
   const targetGoal = Number(targetCollection || settings?.defaultMonthlyCollection || 300000)
   const collectionPct = targetGoal > 0 ? Math.min(100, Math.round((Number(monthlyCollection || 0) / targetGoal) * 100)) : 0
+  const simplifiedCurrency = isUrdu ? 'روپے' : 'Rs.'
+
+  // Bilingual 1-Tap Voice Readout copy
+  const collectedAbs = Math.round(Math.abs(Number(monthlyCollection || 0)))
+  const spentAbs = Math.round(Math.abs(Number(totalExpense || 0)))
+  const netAbs = Math.round(Math.abs(actualNetCashFlow))
+
+  const speechTextUr = isNoData
+    ? 'اس مہینے کا مالیاتی ریکارڈ ابھی دستیاب نہیں ہے۔'
+    : isSurplus
+    ? `اس مہینے کل جمع شدہ رقم ${fmt(collectedAbs)} روپے ہے، کل خرچ ${fmt(spentAbs)} روپے ہوا، اور بقایا رقم ${fmt(netAbs)} روپے ہے۔`
+    : `اس مہینے کل جمع شدہ رقم ${fmt(collectedAbs)} روپے ہے، کل خرچ ${fmt(spentAbs)} روپے ہوا، اور ${fmt(netAbs)} روپے کی کمی ہے۔`
+
+  const speechTextEn = isNoData
+    ? 'Financial records for this month are not yet available.'
+    : `This month, total money collected is ${fmt(collectedAbs)} rupees, total money spent is ${fmt(spentAbs)} rupees, and ${
+        isSurplus ? `money left is ${fmt(netAbs)}` : `shortfall is ${fmt(netAbs)}`
+      } rupees.`
 
   // ================= 5-CARD FINANCIAL SUMMARY SEQUENCE =================
   // 1. Opening Balance
@@ -299,11 +320,185 @@ export const SummaryCards = ({
     }
   }
 
+  if (mode === 'simplified') {
+    return (
+      <div className="w-full my-2 space-y-4">
+        {/* Clean Simplified Header + 1-Tap Voice Readout */}
+        <div className="flex flex-wrap items-center justify-between gap-3 px-1">
+          <div className="flex items-center gap-2.5">
+            <span className="size-2.5 rounded-full bg-emerald-500 shadow-[0_0_10px_rgba(16,185,129,0.6)]" />
+            <h2 className={`text-sm sm:text-base font-black uppercase tracking-wider text-slate-700 dark:text-slate-200 ${isUrdu ? 'font-urdu normal-case tracking-normal text-base sm:text-lg' : ''}`}>
+              {isUrdu ? 'اس ماہ کا آسان حساب' : 'Monthly Summary at a Glance'}
+            </h2>
+          </div>
+
+          <VoiceReadoutButton textEn={speechTextEn} textUr={speechTextUr} />
+        </div>
+
+        {/* 3 Large High-Contrast Visual Cards (Zero Jargon) */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
+          {/* 1. Money Collected */}
+          <div className="glass-card rounded-3xl p-5 sm:p-6 border-2 border-emerald-400/50 dark:border-emerald-500/35 bg-gradient-to-br from-emerald-50/90 via-white/85 to-emerald-100/50 dark:from-emerald-950/45 dark:via-slate-900/80 dark:to-slate-950/90 flex flex-col justify-between gap-4 shadow-lg shadow-emerald-600/10">
+            <div className="flex items-start justify-between gap-3">
+              <div className="space-y-0.5 min-w-0">
+                <span className="text-sm sm:text-base font-black text-emerald-950 dark:text-emerald-100 block leading-snug">
+                  {isUrdu ? 'کل جمع شدہ رقم' : 'Money Collected'}
+                </span>
+                <span className="text-xs font-bold text-emerald-700/85 dark:text-emerald-300/85 block font-urdu">
+                  {isUrdu ? 'Money Collected' : 'کل جمع شدہ رقم'}
+                </span>
+              </div>
+              <div className="size-13 sm:size-14 rounded-2xl bg-emerald-600 text-white flex items-center justify-center shadow-lg shadow-emerald-600/30 shrink-0">
+                <Wallet size={28} strokeWidth={2.2} />
+              </div>
+            </div>
+
+            <div className="space-y-2.5">
+              <div
+                dir="ltr"
+                style={{ direction: 'ltr', unicodeBidi: 'isolate' }}
+                className="text-3xl sm:text-4xl font-black text-emerald-900 dark:text-emerald-200 tracking-tight font-numeric tabular-nums whitespace-nowrap"
+              >
+                <span className="text-lg sm:text-xl font-extrabold opacity-80 mr-1.5">{simplifiedCurrency}</span>
+                <span>{fmt(monthlyCollection)}</span>
+              </div>
+
+              {/* Simple Visual Collection Bar */}
+              <div className="space-y-1">
+                <div className="h-3 w-full rounded-full bg-emerald-200/70 dark:bg-emerald-950/70 overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 transition-all duration-700"
+                    style={{ width: `${collectionPct}%` }}
+                  />
+                </div>
+                <div className="flex items-center justify-between text-[11px] font-bold text-emerald-800 dark:text-emerald-300">
+                  <span className={isUrdu ? 'font-urdu' : ''}>
+                    {isUrdu ? 'رہائشیوں کی ادائیگی' : 'Resident Payments'}
+                  </span>
+                  <span className="font-mono font-black">{collectionPct}%</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* 2. Money Spent */}
+          <div className="glass-card rounded-3xl p-5 sm:p-6 border-2 border-amber-400/55 dark:border-amber-500/35 bg-gradient-to-br from-amber-50/90 via-white/85 to-orange-100/50 dark:from-amber-950/40 dark:via-slate-900/80 dark:to-slate-950/90 flex flex-col justify-between gap-4 shadow-lg shadow-amber-600/10">
+            <div className="flex items-start justify-between gap-3">
+              <div className="space-y-0.5 min-w-0">
+                <span className="text-sm sm:text-base font-black text-amber-950 dark:text-amber-100 block leading-snug">
+                  {isUrdu ? 'کل خرچ شدہ رقم' : 'Money Spent'}
+                </span>
+                <span className="text-xs font-bold text-amber-800/85 dark:text-amber-300/85 block font-urdu">
+                  {isUrdu ? 'Money Spent' : 'کل خرچ شدہ رقم'}
+                </span>
+              </div>
+              <div className="size-13 sm:size-14 rounded-2xl bg-amber-500 text-white flex items-center justify-center shadow-lg shadow-amber-500/30 shrink-0">
+                <Receipt size={28} strokeWidth={2.2} />
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <div
+                dir="ltr"
+                style={{ direction: 'ltr', unicodeBidi: 'isolate' }}
+                className="text-3xl sm:text-4xl font-black text-amber-900 dark:text-amber-200 tracking-tight font-numeric tabular-nums whitespace-nowrap"
+              >
+                <span className="text-lg sm:text-xl font-extrabold opacity-80 mr-1.5">{simplifiedCurrency}</span>
+                <span>{fmt(totalExpense)}</span>
+              </div>
+
+              <p className={`text-xs font-bold text-amber-800/85 dark:text-amber-300/90 ${isUrdu ? 'font-urdu' : ''}`}>
+                {isUrdu ? 'تمام بل، تنخواہیں اور مرمت کے اخراجات' : 'All guards, cleaning, bills & repairs'}
+              </p>
+            </div>
+          </div>
+
+          {/* 3. Money Left / Shortfall */}
+          <div
+            className={`glass-card rounded-3xl p-5 sm:p-6 border-2 flex flex-col justify-between gap-4 shadow-lg ${
+              isSurplus
+                ? 'border-blue-400/55 dark:border-blue-500/35 bg-gradient-to-br from-blue-50/90 via-white/85 to-sky-100/50 dark:from-blue-950/45 dark:via-slate-900/80 dark:to-slate-950/90 shadow-blue-600/10'
+                : 'border-rose-400/60 dark:border-rose-500/40 bg-gradient-to-br from-rose-50/90 via-white/85 to-red-100/50 dark:from-rose-950/45 dark:via-slate-900/80 dark:to-slate-950/90 shadow-rose-600/10'
+            }`}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="space-y-0.5 min-w-0">
+                <span
+                  className={`text-sm sm:text-base font-black block leading-snug ${
+                    isSurplus ? 'text-blue-950 dark:text-blue-100' : 'text-rose-950 dark:text-rose-100'
+                  }`}
+                >
+                  {isSurplus
+                    ? isUrdu
+                      ? 'بقایا رقم'
+                      : 'Money Left'
+                    : isUrdu
+                    ? 'اس ماہ کی کمی'
+                    : 'Shortfall'}
+                </span>
+                <span
+                  className={`text-xs font-bold block font-urdu ${
+                    isSurplus ? 'text-blue-700/85 dark:text-blue-300/85' : 'text-rose-700/85 dark:text-rose-300/85'
+                  }`}
+                >
+                  {isSurplus
+                    ? isUrdu
+                      ? 'Money Left'
+                      : 'بقایا رقم'
+                    : isUrdu
+                    ? 'Shortfall'
+                    : 'اس ماہ کی کمی'}
+                </span>
+              </div>
+
+              <div
+                className={`size-13 sm:size-14 rounded-2xl text-white flex items-center justify-center shadow-lg shrink-0 ${
+                  isSurplus ? 'bg-blue-600 shadow-blue-600/30' : 'bg-rose-600 shadow-rose-600/30'
+                }`}
+              >
+                {isSurplus ? (
+                  <CheckCircle2 size={28} strokeWidth={2.2} />
+                ) : (
+                  <AlertTriangle size={28} strokeWidth={2.2} />
+                )}
+              </div>
+            </div>
+
+            <div className="space-y-2.5">
+              <div
+                dir="ltr"
+                style={{ direction: 'ltr', unicodeBidi: 'isolate' }}
+                className={`text-3xl sm:text-4xl font-black tracking-tight font-numeric tabular-nums whitespace-nowrap ${
+                  isSurplus ? 'text-blue-900 dark:text-blue-200' : 'text-rose-800 dark:text-rose-200'
+                }`}
+              >
+                <span className="text-lg sm:text-xl font-extrabold opacity-80 mr-1.5">{simplifiedCurrency}</span>
+                <span>{fmt(Math.abs(actualNetCashFlow))}</span>
+              </div>
+
+              <div>
+                <span
+                  className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black border ${
+                    isSurplus
+                      ? 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-200 border-emerald-500/35'
+                      : 'bg-rose-500/15 text-rose-800 dark:text-rose-200 border-rose-500/35'
+                  }`}
+                >
+                  <span>{isSurplus ? '✓ Surplus / بچت' : '! Shortfall / کمی'}</span>
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="w-full my-4">
       {/* View Header & Segmented Controls */}
       <div className="flex flex-wrap items-center justify-between gap-2 mb-3 px-1">
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
           <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
             {isUrdu ? 'مالیاتی جائزہ (خلاصہ)' : 'FINANCIAL SUMMARY'}
           </span>
@@ -313,6 +508,7 @@ export const SummaryCards = ({
               <span>INTERACTIVE 3D</span>
             </span>
           )}
+          <VoiceReadoutButton compact textEn={speechTextEn} textUr={speechTextUr} />
         </div>
 
         {/* View Switcher, Audio Toggle & Auto-Bounce Controls */}

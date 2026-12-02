@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
+import { motion as Motion, AnimatePresence, useReducedMotion } from 'framer-motion'
 import {
   Sparkles,
   TrendingUp,
@@ -33,6 +33,48 @@ const CATEGORY_STYLES = {
     'bg-cyan-500/12 text-cyan-800 dark:text-cyan-300 border-cyan-400/30',
   'Capital Expenditures (CapEx)':
     'bg-pink-500/12 text-pink-700 dark:text-pink-300 border-pink-400/30',
+}
+
+/**
+ * Prominent color-coded category icon helper so residents can visually recognize
+ * every expense without reading long accounting labels.
+ */
+function getExpenseVisualBadge(row) {
+  const key = `${row?.normName || row?.name || ''} ${row?.category || ''}`.toLowerCase()
+  if (/sweeper|jharo|jhado|jhadu|gutter|balcha|clean|chemical|sewer/.test(key)) {
+    return {
+      emoji: '🧹',
+      boxClass: 'bg-emerald-500/15 border-emerald-400/45 text-emerald-700 dark:text-emerald-300',
+    }
+  }
+  if (/security|guard|watch|lock|uniform|cctv/.test(key)) {
+    return {
+      emoji: '🛡️',
+      boxClass: 'bg-blue-500/15 border-blue-400/45 text-blue-700 dark:text-blue-300',
+    }
+  }
+  if (/water|tanker|valve|chamber|motor|pump/.test(key)) {
+    return {
+      emoji: '💧',
+      boxClass: 'bg-cyan-500/15 border-cyan-400/45 text-cyan-700 dark:text-cyan-300',
+    }
+  }
+  if (/generator|fuel|diesel|petrol|power supply/.test(key)) {
+    return {
+      emoji: '⚡',
+      boxClass: 'bg-orange-500/15 border-orange-400/45 text-orange-700 dark:text-orange-300',
+    }
+  }
+  if (/bulb|blub|electric|k-electric|light|fan/.test(key)) {
+    return {
+      emoji: '💡',
+      boxClass: 'bg-amber-500/15 border-amber-400/45 text-amber-700 dark:text-amber-300',
+    }
+  }
+  return {
+    emoji: '🔧',
+    boxClass: 'bg-violet-500/15 border-violet-400/45 text-violet-700 dark:text-violet-300',
+  }
 }
 
 /**
@@ -81,7 +123,7 @@ function VariancePill({
 
   if (row.isNew) {
     return (
-      <motion.span
+      <Motion.span
         key={`new-${row.id || row.name}-${replayKey}`}
         initial={shouldReduceMotion ? { opacity: 1 } : { scale: 0.85, opacity: 0.5 }}
         animate={
@@ -94,15 +136,15 @@ function VariancePill({
         transition={{ duration: 0.55, ease: 'easeOut' }}
         className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-black bg-blue-500/15 text-blue-700 dark:text-blue-300 border border-blue-400/40 shadow-[0_4px_16px_-4px_rgba(59,130,246,0.35)] whitespace-nowrap shrink-0"
       >
-        <motion.span
+        <Motion.span
           animate={shouldReduceMotion ? {} : { rotate: [0, 18, -12, 0] }}
           transition={{ duration: 0.7, delay: 0.15 }}
           className="inline-flex"
         >
           <Sparkles size={12} />
-        </motion.span>
+        </Motion.span>
         <span>{isUrdu ? t.statusNew : 'NEW'}</span>
-      </motion.span>
+      </Motion.span>
     )
   }
 
@@ -113,7 +155,7 @@ function VariancePill({
         style={{ direction: 'ltr', unicodeBidi: 'isolate' }}
         className="inline-flex items-center gap-1 font-black text-rose-700 dark:text-rose-300 text-xs bg-rose-500/12 px-2.5 py-1 rounded-xl border border-rose-400/35 whitespace-nowrap shrink-0 font-numeric tabular-nums"
       >
-        <motion.span
+        <Motion.span
           key={`up-${row.id || row.name}-${replayKey}`}
           initial={shouldReduceMotion ? {} : { y: 4, opacity: 0 }}
           animate={inView ? { y: 0, opacity: 1 } : {}}
@@ -121,7 +163,7 @@ function VariancePill({
           className="inline-flex shrink-0"
         >
           <TrendingUp size={12} className="stroke-[2.5]" />
-        </motion.span>
+        </Motion.span>
         <span className={`inline-flex items-center ${isUrdu ? 'gap-0.5' : ''}`}>
           <span>+</span>
           <span dir={isUrdu ? 'rtl' : 'ltr'}>{displayCurrency}</span>
@@ -154,7 +196,7 @@ function VariancePill({
         style={{ direction: 'ltr', unicodeBidi: 'isolate' }}
         className="inline-flex items-center gap-1 font-black text-emerald-700 dark:text-emerald-300 text-xs bg-emerald-500/12 px-2.5 py-1 rounded-xl border border-emerald-400/35 whitespace-nowrap shrink-0 font-numeric tabular-nums"
       >
-        <motion.span
+        <Motion.span
           key={`down-${row.id || row.name}-${replayKey}`}
           initial={shouldReduceMotion ? {} : { y: -4, opacity: 0 }}
           animate={inView ? { y: 0, opacity: 1 } : {}}
@@ -162,7 +204,7 @@ function VariancePill({
           className="inline-flex shrink-0"
         >
           <TrendingDown size={12} className="stroke-[2.5]" />
-        </motion.span>
+        </Motion.span>
         <span className={`inline-flex items-center ${isUrdu ? 'gap-0.5' : ''}`}>
           <span>-</span>
           <span dir={isUrdu ? 'rtl' : 'ltr'}>{displayCurrency}</span>
@@ -265,7 +307,7 @@ function Unfolding3DReceipt({
   const absPct = row.pct ? Math.abs(Number(row.pct)).toFixed(1) : null
 
   return (
-    <motion.div
+    <Motion.div
       initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, height: 0 }}
       animate={{ opacity: 1, height: 'auto' }}
       exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, height: 0 }}
@@ -273,7 +315,7 @@ function Unfolding3DReceipt({
       className="w-full overflow-hidden my-2.5 px-1 sm:px-3 select-none"
     >
       <div style={{ perspective: 1400 }} className="w-full max-w-4xl mx-auto py-1">
-        <motion.div
+        <Motion.div
           initial={shouldReduceMotion ? { opacity: 1 } : { rotateX: -90, opacity: 0 }}
           animate={{ rotateX: 0, opacity: 1 }}
           exit={shouldReduceMotion ? { opacity: 0 } : { rotateX: -90, opacity: 0 }}
@@ -439,7 +481,7 @@ function Unfolding3DReceipt({
                     </span>
                   </div>
                   <div className="h-2.5 w-full rounded-full bg-slate-200/75 dark:bg-slate-800 overflow-hidden">
-                    <motion.div
+                    <Motion.div
                       initial={
                         shouldReduceMotion ? { width: `${prevWidthPct}%` } : { width: '0%' }
                       }
@@ -465,7 +507,7 @@ function Unfolding3DReceipt({
                     </span>
                   </div>
                   <div className="h-2.5 w-full rounded-full bg-slate-200/75 dark:bg-slate-800 overflow-hidden">
-                    <motion.div
+                    <Motion.div
                       initial={
                         shouldReduceMotion ? { width: `${currWidthPct}%` } : { width: '0%' }
                       }
@@ -502,9 +544,9 @@ function Unfolding3DReceipt({
           </div>
 
           <SerratedEdge flip />
-        </motion.div>
+        </Motion.div>
       </div>
-    </motion.div>
+    </Motion.div>
   )
 }
 
@@ -527,6 +569,7 @@ export const ReceiptRow = ({
   priorMonthShort = 'Prior',
   curMonthShort = 'Current',
   isAdmin = false,
+  simplified = false,
   onEdit,
   onDelete,
   inView = true,
@@ -534,6 +577,7 @@ export const ReceiptRow = ({
 }) => {
   const shouldReduceMotion = useReducedMotion()
   const catClass = CATEGORY_STYLES[row.category] || CATEGORY_STYLES['Community & Utilities']
+  const visualBadge = getExpenseVisualBadge(row)
   const rowKey = row.id || row.name
   const entranceDelay = shouldReduceMotion ? 0 : Math.min(index * 0.04, 0.45)
 
@@ -548,7 +592,7 @@ export const ReceiptRow = ({
 
   if (variant === 'mobile') {
     return (
-      <motion.div
+      <Motion.div
         key={`mob-row-${rowKey}-${replayKey}`}
         initial={
           shouldReduceMotion
@@ -568,62 +612,87 @@ export const ReceiptRow = ({
             : 'border-slate-200/80 dark:border-white/12'
         }`}
       >
-        {/* Header: Item + Category */}
-        <div className="flex items-start justify-between gap-2.5 flex-wrap">
-          <span className="text-sm sm:text-base font-black text-slate-900 dark:text-slate-100 leading-snug">
-            {isUrdu ? translateItemName(row.normName || row.name, 'ur') : row.normName || row.name}
-          </span>
-          <span
-            className={`text-[11px] font-bold px-2.5 py-0.5 rounded-lg border shrink-0 whitespace-nowrap ${catClass}`}
-          >
-            {isUrdu ? translateCategory(row.category, 'ur') : row.category}
-          </span>
-        </div>
-
-        {/* Prior vs Current Side-by-Side Box */}
-        <div className="grid grid-cols-2 gap-3 bg-white/75 dark:bg-slate-900/70 p-3 rounded-xl border border-slate-200/70 dark:border-white/10">
-          <div>
-            <span className="text-[10px] font-bold text-slate-400 block uppercase tracking-wider mb-0.5 truncate">
-              {hasPriorData
-                ? translateMonth(priorMonthShort, isUrdu ? 'ur' : 'en')
-                : t.colPrevious || 'Prior Month'}
-            </span>
+        {/* Header: Prominent Visual Category Icon + Item + Bold Rs. or Category Badge */}
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0 flex-1">
             <span
-              dir="ltr"
-              style={{ direction: 'ltr', unicodeBidi: 'isolate' }}
-              className="text-sm font-bold text-slate-600 dark:text-slate-300 font-numeric tabular-nums whitespace-nowrap block"
+              aria-hidden="true"
+              className={`size-10 rounded-2xl border flex items-center justify-center text-lg shrink-0 shadow-xs ${visualBadge.boxClass}`}
             >
-              {hasPriorData && row.priorAmount > 0 ? `${displayCurrency} ${fmt(row.priorAmount)}` : '—'}
+              {visualBadge.emoji}
             </span>
+            <div className="min-w-0 flex-1">
+              <span className="text-sm sm:text-base font-black text-slate-900 dark:text-slate-100 leading-snug block">
+                {isUrdu ? translateItemName(row.normName || row.name, 'ur') : row.normName || row.name}
+              </span>
+              <span
+                className={`inline-block mt-1 text-[10.5px] font-bold px-2 py-0.5 rounded-lg border whitespace-nowrap ${catClass}`}
+              >
+                {isUrdu ? translateCategory(row.category, 'ur') : row.category}
+              </span>
+            </div>
           </div>
 
-          <div className="border-l border-slate-200/80 dark:border-slate-800 pl-3">
-            <span className="text-[10px] font-extrabold text-indigo-600 dark:text-indigo-300 block uppercase tracking-wider mb-0.5 truncate">
-              {translateMonth(curMonthShort, isUrdu ? 'ur' : 'en')}
-            </span>
+          {simplified && (
             <span
               dir="ltr"
               style={{ direction: 'ltr', unicodeBidi: 'isolate' }}
-              className="text-sm sm:text-base font-black text-slate-900 dark:text-slate-100 font-numeric tabular-nums whitespace-nowrap block"
+              className="text-base sm:text-lg font-black text-slate-900 dark:text-white font-numeric tabular-nums whitespace-nowrap shrink-0 bg-white/80 dark:bg-slate-900/80 px-3 py-1.5 rounded-xl border border-slate-200/80 dark:border-white/12"
             >
               {displayCurrency} {fmt(row.currentAmount)}
             </span>
-          </div>
+          )}
         </div>
 
-        {/* Single-Line Variance Pill + Optional Admin Buttons */}
-        <div className="flex items-center justify-between gap-2 flex-wrap pt-0.5">
-          <VariancePill
-            row={row}
-            hasPriorData={hasPriorData}
-            displayCurrency={displayCurrency}
-            isUrdu={isUrdu}
-            t={t}
-            inView={inView}
-            replayKey={replayKey}
-          />
+        {/* Prior vs Current Side-by-Side Box (Detailed mode) */}
+        {!simplified && (
+          <div className="grid grid-cols-2 gap-3 bg-white/75 dark:bg-slate-900/70 p-3 rounded-xl border border-slate-200/70 dark:border-white/10">
+            <div>
+              <span className="text-[10px] font-bold text-slate-400 block uppercase tracking-wider mb-0.5 truncate">
+                {hasPriorData
+                  ? translateMonth(priorMonthShort, isUrdu ? 'ur' : 'en')
+                  : t.colPrevious || 'Prior Month'}
+              </span>
+              <span
+                dir="ltr"
+                style={{ direction: 'ltr', unicodeBidi: 'isolate' }}
+                className="text-sm font-bold text-slate-600 dark:text-slate-300 font-numeric tabular-nums whitespace-nowrap block"
+              >
+                {hasPriorData && row.priorAmount > 0 ? `${displayCurrency} ${fmt(row.priorAmount)}` : '—'}
+              </span>
+            </div>
 
-          {isAdmin && (
+            <div className="border-l border-slate-200/80 dark:border-slate-800 pl-3">
+              <span className="text-[10px] font-extrabold text-indigo-600 dark:text-indigo-300 block uppercase tracking-wider mb-0.5 truncate">
+                {translateMonth(curMonthShort, isUrdu ? 'ur' : 'en')}
+              </span>
+              <span
+                dir="ltr"
+                style={{ direction: 'ltr', unicodeBidi: 'isolate' }}
+                className="text-base font-black text-slate-900 dark:text-slate-100 font-numeric tabular-nums whitespace-nowrap block"
+              >
+                {displayCurrency} {fmt(row.currentAmount)}
+              </span>
+            </div>
+          </div>
+        )}
+
+        {/* Single-Line Variance Pill + Optional Admin Buttons */}
+        {(!simplified || isAdmin) && (
+          <div className="flex items-center justify-between gap-2 flex-wrap pt-0.5">
+            {!simplified && (
+              <VariancePill
+                row={row}
+                hasPriorData={hasPriorData}
+                displayCurrency={displayCurrency}
+                isUrdu={isUrdu}
+                t={t}
+                inView={inView}
+                replayKey={replayKey}
+              />
+            )}
+
+            {isAdmin && (
             <div className="flex items-center gap-1.5 ml-auto">
               <button
                 type="button"
@@ -648,6 +717,7 @@ export const ReceiptRow = ({
             </div>
           )}
         </div>
+        )}
 
         {/* >= 44px Unfold Button with single-line clean label */}
         <button
@@ -689,12 +759,12 @@ export const ReceiptRow = ({
             />
           )}
         </AnimatePresence>
-      </motion.div>
+      </Motion.div>
     )
   }
 
   // Desktop <tr> + Expandable Unfolding 3D Receipt Row
-  // Note: Animate block <motion.div> inside each <td> rather than transforming <tr> directly,
+  // Note: Animate block <Motion.div> inside each <td> rather than transforming <tr> directly,
   // avoiding Blink 3D transform / overflow-x-auto paint bugs on display:table-row (especially in RTL).
   return (
     <>
@@ -706,9 +776,9 @@ export const ReceiptRow = ({
             : 'hover:bg-white/75 dark:hover:bg-white/[0.05]'
         }`}
       >
-        {/* Col 1: Line Item, Normalized Category Badge & Non-Wrapping Receipt Hint */}
+        {/* Col 1: Prominent Category Icon + Line Item + Badge */}
         <td className="px-3 lg:px-4 py-3.5 text-start">
-          <motion.div
+          <Motion.div
             key={`desk-c1-${rowKey}-${replayKey}`}
             initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 8 }}
             animate={inView ? { opacity: 1, y: 0 } : {}}
@@ -717,70 +787,83 @@ export const ReceiptRow = ({
               delay: entranceDelay,
               ease: [0.22, 1, 0.36, 1],
             }}
-            className="flex flex-col gap-1.5"
+            className="flex items-center gap-3"
           >
-            <div className="flex items-center gap-1.5">
-              <span className="text-sm lg:text-[15px] font-black text-slate-900 dark:text-slate-100 leading-snug group-hover:text-indigo-600 dark:group-hover:text-indigo-300 transition-colors">
-                {isUrdu ? translateItemName(row.normName || row.name, 'ur') : row.normName || row.name}
-              </span>
-              <ChevronDown
-                size={15}
-                className={`transition-transform duration-300 text-slate-400 group-hover:text-indigo-500 shrink-0 ${
-                  isExpanded ? 'rotate-180 text-indigo-600 dark:text-indigo-300' : ''
-                }`}
-              />
-            </div>
-            <div className="flex items-center gap-x-2 gap-y-1 flex-wrap">
-              <span
-                className={`inline-flex items-center w-fit text-[10.5px] font-bold px-2 py-0.5 rounded-md border whitespace-nowrap ${catClass}`}
-              >
-                {isUrdu ? translateCategory(row.category, 'ur') : row.category}
-              </span>
-              <span className="inline-flex items-center gap-1 text-[11px] font-mono font-semibold text-slate-500 dark:text-slate-400 group-hover:text-indigo-600 dark:group-hover:text-indigo-300 transition-colors whitespace-nowrap shrink-0">
-                <Receipt size={11} className="text-amber-500 shrink-0" />
-                <span>
-                  {isExpanded
-                    ? isUrdu
-                      ? 'رسید بند کریں'
-                      : 'Fold 3D receipt'
-                    : isUrdu
-                    ? '3D رسید دیکھیں'
-                    : 'Unfold 3D receipt'}
+            <span
+              aria-hidden="true"
+              className={`size-10 rounded-2xl border flex items-center justify-center text-lg shrink-0 shadow-xs ${visualBadge.boxClass}`}
+            >
+              {visualBadge.emoji}
+            </span>
+
+            <div className="flex flex-col gap-1 min-w-0">
+              <div className="flex items-center gap-1.5">
+                <span className="text-sm lg:text-base font-black text-slate-900 dark:text-slate-100 leading-snug group-hover:text-indigo-600 dark:group-hover:text-indigo-300 transition-colors">
+                  {isUrdu ? translateItemName(row.normName || row.name, 'ur') : row.normName || row.name}
                 </span>
-              </span>
+                <ChevronDown
+                  size={15}
+                  className={`transition-transform duration-300 text-slate-400 group-hover:text-indigo-500 shrink-0 ${
+                    isExpanded ? 'rotate-180 text-indigo-600 dark:text-indigo-300' : ''
+                  }`}
+                />
+              </div>
+              <div className="flex items-center gap-x-2 gap-y-1 flex-wrap">
+                <span
+                  className={`inline-flex items-center w-fit text-[10.5px] font-bold px-2 py-0.5 rounded-md border whitespace-nowrap ${catClass}`}
+                >
+                  {isUrdu ? translateCategory(row.category, 'ur') : row.category}
+                </span>
+                {!simplified && (
+                  <span className="inline-flex items-center gap-1 text-[11px] font-mono font-semibold text-slate-500 dark:text-slate-400 group-hover:text-indigo-600 dark:group-hover:text-indigo-300 transition-colors whitespace-nowrap shrink-0">
+                    <Receipt size={11} className="text-amber-500 shrink-0" />
+                    <span>
+                      {isExpanded
+                        ? isUrdu
+                          ? 'رسید بند کریں'
+                          : 'Fold 3D receipt'
+                        : isUrdu
+                        ? '3D رسید دیکھیں'
+                        : 'Unfold 3D receipt'}
+                    </span>
+                  </span>
+                )}
+              </div>
             </div>
-          </motion.div>
+          </Motion.div>
         </td>
 
-        {/* Col 2: Prior Month */}
-        <td className="px-2 lg:px-3 py-3.5 text-end whitespace-nowrap">
-          <motion.div
-            key={`desk-c2-${rowKey}-${replayKey}`}
-            initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 8 }}
-            animate={inView ? { opacity: 1, y: 0 } : {}}
-            transition={{
-              duration: 0.36,
-              delay: entranceDelay,
-              ease: [0.22, 1, 0.36, 1],
-            }}
-          >
-            {hasPriorData && row.priorAmount > 0 ? (
-              <span
-                dir="ltr"
-                style={{ direction: 'ltr', unicodeBidi: 'isolate' }}
-                className="text-[13px] lg:text-sm font-semibold text-slate-600 dark:text-slate-300 font-numeric tabular-nums whitespace-nowrap"
-              >
-                {displayCurrency} {fmt(row.priorAmount)}
-              </span>
-            ) : (
-              <span className="text-sm font-bold text-slate-300 dark:text-slate-600 font-numeric">—</span>
-            )}
-          </motion.div>
-        </td>
+        {/* Col 2: Prior Month (Detailed only) */}
+        {!simplified && (
+          <td className="px-2 lg:px-3 py-3.5 text-end whitespace-nowrap">
+            <Motion.div
+              key={`desk-c2-${rowKey}-${replayKey}`}
+              initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 8 }}
+              animate={inView ? { opacity: 1, y: 0 } : {}}
+              transition={{
+                duration: 0.36,
+                delay: entranceDelay,
+                ease: [0.22, 1, 0.36, 1],
+              }}
+            >
+              {hasPriorData && row.priorAmount > 0 ? (
+                <span
+                  dir="ltr"
+                  style={{ direction: 'ltr', unicodeBidi: 'isolate' }}
+                  className="text-[13px] lg:text-sm font-semibold text-slate-600 dark:text-slate-300 font-numeric tabular-nums whitespace-nowrap"
+                >
+                  {displayCurrency} {fmt(row.priorAmount)}
+                </span>
+              ) : (
+                <span className="text-sm font-bold text-slate-300 dark:text-slate-600 font-numeric">—</span>
+              )}
+            </Motion.div>
+          </td>
+        )}
 
-        {/* Col 3: Current Month */}
-        <td className="px-2 lg:px-3 py-3.5 text-end whitespace-nowrap">
-          <motion.div
+        {/* Col 3: Current Month Amount (Bold Rs. Figure) */}
+        <td className="px-2 lg:px-4 py-3.5 text-end whitespace-nowrap">
+          <Motion.div
             key={`desk-c3-${rowKey}-${replayKey}`}
             initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 8 }}
             animate={inView ? { opacity: 1, y: 0 } : {}}
@@ -793,36 +876,40 @@ export const ReceiptRow = ({
             <span
               dir="ltr"
               style={{ direction: 'ltr', unicodeBidi: 'isolate' }}
-              className="text-[13px] lg:text-sm font-black text-slate-900 dark:text-slate-100 font-numeric tabular-nums whitespace-nowrap"
+              className={`${
+                simplified ? 'text-base lg:text-lg' : 'text-[13px] lg:text-sm'
+              } font-black text-slate-900 dark:text-slate-100 font-numeric tabular-nums whitespace-nowrap`}
             >
               {displayCurrency} {fmt(row.currentAmount)}
             </span>
-          </motion.div>
+          </Motion.div>
         </td>
 
-        {/* Col 4: Single-Line Variance & Status Pill */}
-        <td className="px-2.5 lg:px-4 py-3.5 text-end whitespace-nowrap">
-          <motion.div
-            key={`desk-c4-${rowKey}-${replayKey}`}
-            initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 8 }}
-            animate={inView ? { opacity: 1, y: 0 } : {}}
-            transition={{
-              duration: 0.36,
-              delay: entranceDelay,
-              ease: [0.22, 1, 0.36, 1],
-            }}
-          >
-            <VariancePill
-              row={row}
-              hasPriorData={hasPriorData}
-              displayCurrency={displayCurrency}
-              isUrdu={isUrdu}
-              t={t}
-              inView={inView}
-              replayKey={replayKey}
-            />
-          </motion.div>
-        </td>
+        {/* Col 4: Single-Line Variance & Status Pill (Detailed only) */}
+        {!simplified && (
+          <td className="px-2.5 lg:px-4 py-3.5 text-end whitespace-nowrap">
+            <Motion.div
+              key={`desk-c4-${rowKey}-${replayKey}`}
+              initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 8 }}
+              animate={inView ? { opacity: 1, y: 0 } : {}}
+              transition={{
+                duration: 0.36,
+                delay: entranceDelay,
+                ease: [0.22, 1, 0.36, 1],
+              }}
+            >
+              <VariancePill
+                row={row}
+                hasPriorData={hasPriorData}
+                displayCurrency={displayCurrency}
+                isUrdu={isUrdu}
+                t={t}
+                inView={inView}
+                replayKey={replayKey}
+              />
+            </Motion.div>
+          </td>
+        )}
 
         {/* Col 5 (Admin Actions) */}
         {isAdmin && (

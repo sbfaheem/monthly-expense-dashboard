@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import QRCode from 'qrcode'
-import { motion, AnimatePresence, useMotionValue, useSpring, useReducedMotion } from 'framer-motion'
+import { motion as Motion, AnimatePresence, useMotionValue, useSpring, useReducedMotion } from 'framer-motion'
 import { useLanguage } from '../context/LanguageContext'
 import {
   Copy,
@@ -98,7 +98,7 @@ export const BankDetailsModal = ({
   currentMonth = 'September',
   currentYear = 2026
 }) => {
-  const { lang, t } = useLanguage ? useLanguage() : { lang: 'en', t: {} }
+  const { lang, t } = useLanguage()
   const isUrdu = lang === 'ur'
   const shouldReduceMotion = useReducedMotion()
 
@@ -125,7 +125,9 @@ export const BankDetailsModal = ({
             }
           }
         }
-      } catch (_) {}
+      } catch {
+        // ignore localStorage error
+      }
 
       try {
         const approved = await checkResidentApprovedReceipt(
@@ -136,7 +138,9 @@ export const BankDetailsModal = ({
         if (isMounted && approved && (approved.status === 'verified' || approved.status === 'paid')) {
           setAlreadyApprovedReceipt(approved)
         }
-      } catch (_) {}
+      } catch {
+        // ignore remote receipt check error
+      }
     }
 
     if (isOpen) {
@@ -321,7 +325,7 @@ export const BankDetailsModal = ({
     <AnimatePresence>
       <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
         {/* Backdrop Overlay */}
-        <motion.div
+        <Motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -330,7 +334,7 @@ export const BankDetailsModal = ({
         />
 
         {/* Modal Window Container */}
-        <motion.div
+        <Motion.div
           initial={{ scale: 0.94, opacity: 0, y: 16 }}
           animate={{ scale: 1, opacity: 1, y: 0 }}
           exit={{ scale: 0.94, opacity: 0, y: 16 }}
@@ -425,7 +429,7 @@ export const BankDetailsModal = ({
             className="w-full flex justify-center py-1 sm:py-2"
           >
             {/* Flipping 3D Card Body (Pointer & Touch Interactive) */}
-            <motion.div
+            <Motion.div
               animate={{
                 rotateY: isFlipped ? 180 : 0,
               }}
@@ -685,19 +689,8 @@ export const BankDetailsModal = ({
                   </div>
                 </div>
 
-                {/* Bottom Row: Direct WhatsApp Proof Action & Flip Back */}
-                <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-700/60 z-10">
-                  <a
-                    href={whatsappUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={(e) => e.stopPropagation()}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-md transition-all active:scale-95"
-                  >
-                    <MessageCircle size={15} />
-                    <span>{isUrdu ? 'رسید واٹس ایپ کریں' : 'Send Proof on WhatsApp'}</span>
-                  </a>
-
+                {/* Bottom Row: Flip Back */}
+                <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-700/60 z-10">
                   <button
                     type="button"
                     onClick={(e) => {
@@ -711,7 +704,7 @@ export const BankDetailsModal = ({
                   </button>
                 </div>
               </div>
-            </motion.div>
+            </Motion.div>
           </div>
 
           {/* Quick Copy Fields for Fast Mobile Reference */}
@@ -905,7 +898,7 @@ export const BankDetailsModal = ({
                 </button>
               )}
 
-              {/* 2. SECONDARY EXTERNAL ACTION: SUBMIT ON WHATSAPP */}
+              {/* 2. SECONDARY EXTERNAL ACTION: SEND ON WHATSAPP */}
               <a
                 href={whatsappUrl}
                 target="_blank"
@@ -913,12 +906,12 @@ export const BankDetailsModal = ({
                 className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#25D366] hover:bg-[#20bd5a] text-white text-xs font-black shadow-md transition-all active:scale-95 text-center"
               >
                 <MessageCircle size={16} />
-                <span>{isUrdu ? 'رسید واٹس ایپ کریں' : 'Submit on WhatsApp'}</span>
+                <span>{isUrdu ? 'واٹس ایپ پر بھیجیں' : 'Send on WhatsApp'}</span>
                 <ExternalLink size={13} className="opacity-80" />
               </a>
             </div>
           </div>
-        </motion.div>
+        </Motion.div>
       </div>
 
       {/* Render the In-App Receipt Upload Modal */}

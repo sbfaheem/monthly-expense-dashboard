@@ -90,7 +90,7 @@ const Header = ({ selectedMonth, selectedYear, onMonthChange, onYearChange, titl
       </div>
 
       {/* Controls: Sound Toggle, Date Dropdowns & Action Buttons */}
-      <div className="flex items-center gap-2 sm:gap-2.5 overflow-x-auto no-scrollbar py-0.5 max-w-full flex-nowrap shrink-0">
+      <div className="flex items-center flex-wrap gap-2 sm:gap-2.5 py-0.5 max-w-full shrink-0">
         
         {/* Universal Sound Reaction Setting Toggle Button */}
         <button

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
+import { motion as Motion, AnimatePresence } from 'framer-motion'
 import {
   BellRing,
   CheckCircle2,
@@ -38,9 +38,9 @@ export default function MonthlyPaymentReminderModal({
   selectedYear = '',
   resident = null,
   onPayDues = () => {},
-  isAdmin = false
+  disableAutoOpen = false,
 }) {
-  const { lang } = useLanguage ? useLanguage() : { lang: 'en' }
+  const { lang } = useLanguage()
   const isUrdu = lang === 'ur'
 
   const [internalOpen, setInternalOpen] = useState(false)
@@ -61,16 +61,16 @@ export default function MonthlyPaymentReminderModal({
   // Combined modal open state (controlled prop takes priority if passed)
   const isModalOpen = controlledIsOpen !== undefined ? controlledIsOpen : internalOpen
 
-  // Reset thank you screen if explicitly opened from header
+  // Reset thank you screen asynchronously if explicitly opened from header
   useEffect(() => {
-    if (controlledIsOpen) {
-      setIsThankYou(false)
-    }
+    if (!controlledIsOpen) return
+    const id = setTimeout(() => setIsThankYou(false), 0)
+    return () => clearTimeout(id)
   }, [controlledIsOpen])
 
-  // Initial appearance check with non-intrusive 1.8s delay (Desktop & Mobile)
+  // Initial appearance check with non-intrusive 1.8s delay (disabled on public /view to avoid unprompted popups)
   useEffect(() => {
-    if (!isInWindow) return
+    if (disableAutoOpen || !isInWindow) return
 
     try {
       if (typeof window !== 'undefined') {
@@ -96,16 +96,18 @@ export default function MonthlyPaymentReminderModal({
 
         return () => clearTimeout(timer)
       }
-    } catch (e) {
+    } catch {
       // Graceful fallback if localStorage is blocked
     }
-  }, [isInWindow, dismissedKey, snoozedKey, rawMonthKey, controlledOnOpen])
+  }, [disableAutoOpen, isInWindow, dismissedKey, snoozedKey, rawMonthKey, controlledOnOpen])
 
   // Handle "Pay Dues / View Bank Details" click
   const handlePayNow = () => {
     try {
       soundEffects.playBounce()
-    } catch (e) {}
+    } catch {
+      // ignore audio error
+    }
     closeModal()
     if (onPayDues) {
       onPayDues()
@@ -120,7 +122,9 @@ export default function MonthlyPaymentReminderModal({
         localStorage.setItem(`reminder_dismissed_${rawMonthKey}`, 'paid')
       }
       soundEffects.playSurplusReaction(isUrdu)
-    } catch (e) {}
+    } catch {
+      // ignore storage error
+    }
 
     setIsThankYou(true)
   }
@@ -141,7 +145,9 @@ export default function MonthlyPaymentReminderModal({
         localStorage.setItem(snoozedKey, String(snoozeTimestamp))
       }
       soundEffects.playBounce()
-    } catch (e) {}
+    } catch {
+      // ignore storage error
+    }
     closeModal()
   }
 
@@ -163,7 +169,7 @@ export default function MonthlyPaymentReminderModal({
       {/* 1. DESKTOP FLOATING NOTIFICATION DOCK (Visible on desktop)        */}
       {/* ================================================================ */}
       {!isModalOpen && !isFloatingDismissed && isInWindow && (
-        <motion.div
+        <Motion.div
           initial={{ opacity: 0, y: 30, scale: 0.95 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: 30, scale: 0.95 }}
@@ -175,12 +181,12 @@ export default function MonthlyPaymentReminderModal({
         >
           {/* Bell Icon with Radar Ping */}
           <div className="relative shrink-0 p-2.5 bg-gradient-to-br from-emerald-500 to-teal-600 text-white rounded-xl shadow-md shadow-emerald-500/25">
-            <motion.div
+            <Motion.div
               animate={{ rotate: [0, -10, 10, -8, 8, 0] }}
               transition={{ repeat: Infinity, repeatDelay: 3, duration: 0.8 }}
             >
               <BellRing size={19} />
-            </motion.div>
+            </Motion.div>
             <span className="absolute -top-1 -right-1 flex h-2.5 w-2.5">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
               <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500" />
@@ -229,7 +235,7 @@ export default function MonthlyPaymentReminderModal({
               <X size={15} />
             </button>
           </div>
-        </motion.div>
+        </Motion.div>
       )}
 
       {/* ================================================================ */}
@@ -242,7 +248,7 @@ export default function MonthlyPaymentReminderModal({
             dir={isUrdu ? 'rtl' : 'ltr'}
           >
             {/* Backdrop click to dismiss */}
-            <motion.div
+            <Motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
@@ -251,7 +257,7 @@ export default function MonthlyPaymentReminderModal({
             />
 
             {/* Modal Dialog Card (Optimized for Desktop & Mobile) */}
-            <motion.div
+            <Motion.div
               initial={{ opacity: 0, scale: 0.94, y: 16 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.94, y: 16 }}
@@ -293,12 +299,12 @@ export default function MonthlyPaymentReminderModal({
                   {/* Title & Icon Header */}
                   <div className="flex items-start gap-3.5 mb-3">
                     <div className="relative shrink-0 p-3 bg-gradient-to-br from-emerald-500 to-teal-600 text-white rounded-2xl shadow-lg shadow-emerald-500/25">
-                      <motion.div
+                      <Motion.div
                         animate={{ rotate: [0, -12, 12, -8, 8, 0] }}
                         transition={{ repeat: Infinity, repeatDelay: 3.5, duration: 0.8 }}
                       >
                         <BellRing size={24} />
-                      </motion.div>
+                      </Motion.div>
                       <span className="absolute -top-1 -right-1 flex h-3 w-3">
                         <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
                         <span className="relative inline-flex rounded-full h-3 w-3 bg-emerald-500" />
@@ -407,7 +413,7 @@ export default function MonthlyPaymentReminderModal({
                 /* -------------------------------------------------------- */
                 /* 2B. REWARDING THANK YOU STATE                            */
                 /* -------------------------------------------------------- */
-                <motion.div
+                <Motion.div
                   initial={{ opacity: 0, scale: 0.95 }}
                   animate={{ opacity: 1, scale: 1 }}
                   transition={{ duration: 0.25 }}
@@ -462,9 +468,9 @@ export default function MonthlyPaymentReminderModal({
                       </span>
                     </button>
                   </div>
-                </motion.div>
+                </Motion.div>
               )}
-            </motion.div>
+            </Motion.div>
           </div>
         )}
       </AnimatePresence>

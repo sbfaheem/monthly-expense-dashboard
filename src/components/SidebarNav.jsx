@@ -18,6 +18,7 @@ export function SidebarNav({
   onSelectSection,
   onOpenBankDetails,
   isAdmin = false,
+  displayMode = 'detailed',
 }) {
   const { lang } = useLanguage()
   const isUrdu = lang === 'ur'
@@ -36,8 +37,8 @@ export function SidebarNav({
   const navItems = [
     {
       id: 'overview',
-      labelEn: 'Overview & KPIs',
-      labelUr: 'جائزہ اور انڈیکیٹرز',
+      labelEn: displayMode === 'simplified' ? 'Simple Summary' : 'Overview & KPIs',
+      labelUr: displayMode === 'simplified' ? 'آسان خلاصہ' : 'جائزہ اور انڈیکیٹرز',
       icon: LayoutDashboard,
       targetId: 'overview',
     },
@@ -48,13 +49,17 @@ export function SidebarNav({
       icon: Droplets,
       targetId: 'water-supply',
     },
-    {
-      id: 'comparison-charts',
-      labelEn: 'Comparison & Charts',
-      labelUr: 'موازنہ اور گراف چارٹ',
-      icon: BarChart3,
-      targetId: 'comparison-charts',
-    },
+    ...(displayMode === 'detailed'
+      ? [
+          {
+            id: 'comparison-charts',
+            labelEn: 'Comparison & Charts',
+            labelUr: 'موازنہ اور گراف چارٹ',
+            icon: BarChart3,
+            targetId: 'comparison-charts',
+          },
+        ]
+      : []),
     {
       id: 'expense-table',
       labelEn: 'Expense Ledger',

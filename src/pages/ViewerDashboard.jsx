@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useRef, lazy, Suspense } from 'react'
+import gsap from 'gsap'
 import { loadData, calculateTotals, getLastDataMonth, logVisitor, resolveGroupName, submitFeedback, addWhatsAppContact } from '../utils/storage'
 import Header from '../components/Header'
 import MonthComparison3D from '../components/MonthComparison3D'
@@ -19,7 +20,6 @@ import AmbientOrbsBackground from '../components/AmbientOrbsBackground'
 // Lazy-Loaded Heavy Modals for Performance Optimization
 const WhatsAppSnapshotModal = lazy(() => import('../components/WhatsAppSnapshotModal'))
 const BankDetailsModal = lazy(() => import('../components/BankDetailsModal'))
-const ExitIntentFeedbackModal = lazy(() => import('../components/ExitIntentFeedbackModal'))
 const MonthlyPaymentReminderModal = lazy(() => import('../components/MonthlyPaymentReminderModal'))
 const CommandFinderModal = lazy(() => import('../components/CommandFinderModal'))
 import { FEATURE_FLAGS } from '../config/features'
@@ -29,7 +29,7 @@ import { translateMonth } from '../utils/translations'
 import { exportToCSV, printReport } from '../utils/export'
 import { APP_VERSION, APP_RELEASE_DATE } from '../config/version'
 import { getUrlParam, updateUrlParams } from '../utils/urlState'
-import { UserCheck, User, Search, X, Check, ArrowRight, MessageSquare, Star, Home, Phone, Send, CheckCircle2, Sparkles, ShieldCheck, Share2, Landmark, BellRing } from 'lucide-react'
+import { UserCheck, User, Search, X, Check, ArrowRight, MessageSquare, Star, Home, Phone, Send, CheckCircle2, Sparkles, ShieldCheck, Share2, Landmark, BellRing, MoreHorizontal, BarChart3, ChevronDown, Download, Printer } from 'lucide-react'
 
 const QUICK_TAGS_EN = [
   '💎 100% Transparent',
@@ -110,14 +110,61 @@ export default function ViewerDashboard() {
     updateUrlParams({ year: newYear }, true)
   }
 
-  // Admin Mode detection from URL (?admin=true) or LocalStorage
+  // Admin Mode detection strictly from URL (?admin=true or ?role=admin) so residents never accidentally open it
   const [isAdmin, setIsAdmin] = useState(() => {
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search)
-      return params.get('admin') === 'true' || params.get('role') === 'admin' || localStorage.getItem('is_admin_mode') === 'true'
+      return params.get('admin') === 'true' || params.get('role') === 'admin'
     }
     return false
   })
+
+  // Dual Display Mode ('simplified' default vs 'detailed') persisted in localStorage
+  const [displayMode, setDisplayMode] = useState(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('viewer_display_mode')
+      if (saved === 'simplified' || saved === 'detailed') return saved
+    }
+    return 'simplified'
+  })
+  const [showSimplifiedComparison, setShowSimplifiedComparison] = useState(false)
+  const [showMoreMenu, setShowMoreMenu] = useState(false)
+  const tabContentRef = useRef(null)
+  const moreMenuRef = useRef(null)
+
+  const handleModeChange = (nextMode) => {
+    if (nextMode === displayMode) return
+    setDisplayMode(nextMode)
+    setShowMoreMenu(false)
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('viewer_display_mode', nextMode)
+    }
+  }
+
+  // Smooth GSAP tab transition (opacity: 0 -> 1, y: 10 -> 0, 0.3s power2.out)
+  useEffect(() => {
+    if (!tabContentRef.current) return
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (prefersReducedMotion) return
+    const tween = gsap.fromTo(
+      tabContentRef.current,
+      { opacity: 0, y: 10 },
+      { opacity: 1, y: 0, duration: 0.3, ease: 'power2.out', clearProps: 'transform,opacity' }
+    )
+    return () => tween.kill()
+  }, [displayMode])
+
+  // Close More dropdown when clicking outside
+  useEffect(() => {
+    if (!showMoreMenu) return
+    const handleClickOutside = (e) => {
+      if (moreMenuRef.current && !moreMenuRef.current.contains(e.target)) {
+        setShowMoreMenu(false)
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside)
+    return () => document.removeEventListener('mousedown', handleClickOutside)
+  }, [showMoreMenu])
 
   const lastLoggedRef = useRef({})
 
@@ -256,14 +303,8 @@ export default function ViewerDashboard() {
         localStorage.setItem('resident_identity', JSON.stringify(fullResident))
         localStorage.setItem('resident_checked_in', 'true')
         setShowCheckInModal(false)
-      } else {
-        const alreadyCheckedIn = localStorage.getItem('resident_checked_in') === 'true' || !!localStorage.getItem('resident_identity')
-        if (!alreadyCheckedIn) {
-          setTimeout(() => {
-            setShowCheckInModal(true)
-          }, 400)
-        }
       }
+      // Zero auto-popups on /view: resident identification remains optional via the top welcome strip
     }).catch(err => {
       console.error('Failed to load data:', err)
     }).finally(() => {
@@ -518,35 +559,6 @@ export default function ViewerDashboard() {
     setShowFeedbackModal(true)
   }
 
-  const handleExitFeedbackSubmit = async (payload) => {
-    try {
-      const created = await submitFeedback(payload)
-      if (created) {
-        setData(prev => ({
-          ...prev,
-          feedback: [created, ...(prev.feedback || [])]
-        }))
-
-        if (!resident && payload.name && payload.name !== 'Anonymous Resident' && payload.name !== 'Verified Resident') {
-          const fullProfile = {
-            name: payload.name,
-            phone: payload.phone || '',
-            houseAddress: payload.houseAddress || '',
-            houseNo: payload.houseAddress || '',
-            group: detectedGroup || 'Direct Community Resident',
-            tag: 'Resident'
-          }
-          setResident(fullProfile)
-          localStorage.setItem('resident_identity', JSON.stringify(fullProfile))
-        }
-      }
-      return created
-    } catch (err) {
-      console.warn("Exit feedback submission error:", err)
-      return null
-    }
-  }
-
   const handleSubmitFeedback = async (e) => {
     e.preventDefault()
     if (!feedbackName.trim()) {
@@ -641,45 +653,59 @@ export default function ViewerDashboard() {
 
       {/* Top Navigation Bar */}
       <header className="sticky top-0 z-50 w-full border-b border-primary/10 dark:border-white/10 bg-white/85 dark:bg-[#060913]/85 backdrop-blur-xl">
-        {/* Row 1: Brand & Status (Left) | Search, Language, Theme & Desktop Actions (Right) */}
-        <div className="flex items-center justify-between gap-3 px-3 sm:px-6 lg:px-10 py-2.5 sm:py-3.5 w-full">
-          <div className="flex items-center gap-2.5 sm:gap-3 text-primary flex-shrink-0 min-w-0">
+        <div className="flex items-center justify-between gap-2 sm:gap-3 px-2.5 sm:px-6 lg:px-10 py-2.5 sm:py-3 w-full">
+          {/* Brand & Status (Left) */}
+          <div className="flex items-center gap-2 sm:gap-3 text-primary flex-shrink-0 min-w-0">
             <div className="size-8 bg-primary text-white rounded-lg flex items-center justify-center flex-shrink-0 shadow-xs">
               <span className="material-symbols-outlined text-[20px]">account_balance_wallet</span>
             </div>
             <div className="flex flex-col min-w-0">
-              <h2 className="text-slate-900 dark:text-slate-100 text-sm sm:text-lg font-bold leading-tight tracking-tight truncate">
+              <h2 className="text-slate-900 dark:text-slate-100 text-xs sm:text-lg font-bold leading-tight tracking-tight truncate max-w-[96px] sm:max-w-none">
                 {isUrdu ? (t.appTitle || 'ماہانہ اخراجات ڈیش بورڈ') : 'ExpensePro'}
               </h2>
-              <span className="text-primary text-[10px] sm:text-xs font-semibold uppercase tracking-wider whitespace-nowrap">
-                {isAdmin ? (isUrdu ? 'سپر ایڈمن موڈ' : 'Super Admin Mode') : (isUrdu ? 'مشاہدہ موڈ' : 'Viewer Mode')}
+              <span className="text-primary text-[9px] sm:text-xs font-semibold uppercase tracking-wider whitespace-nowrap">
+                {isAdmin
+                  ? isUrdu
+                    ? 'سپر ایڈمن موڈ'
+                    : 'Super Admin Mode'
+                  : displayMode === 'simplified'
+                  ? isUrdu
+                    ? 'آسان خلاصہ'
+                    : 'Resident View'
+                  : isUrdu
+                  ? 'مکمل رپورٹ'
+                  : 'Detailed View'}
               </span>
             </div>
           </div>
-          
-          <div className="flex items-center gap-1.5 sm:gap-2.5 flex-shrink-0">
-            {/* Search ⌘K Spotlight Trigger Button (Desktop & Mobile) */}
-            <button
-              type="button"
-              onClick={() => setShowCommandFinder(true)}
-              className="hidden sm:inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-slate-200/80 dark:border-slate-700/80 bg-white/80 dark:bg-slate-800/80 backdrop-blur shadow-xs text-xs font-bold text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white transition-all cursor-pointer"
-              title={isUrdu ? 'تلاش کریں (Cmd+K)' : 'Quick Finder (Cmd+K)'}
-            >
-              <Search size={14} className="text-slate-400" />
-              <span>{isUrdu ? 'تلاش کریں...' : 'Search...'}</span>
-              <kbd className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-700 text-[10px] font-mono text-slate-400 border border-slate-200/70 dark:border-slate-600">
-                ⌘K
-              </kbd>
-            </button>
 
-            <button
-              type="button"
-              onClick={() => setShowCommandFinder(true)}
-              className="sm:hidden flex items-center justify-center size-8 rounded-full border border-slate-200/80 dark:border-slate-700/80 bg-white/80 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 cursor-pointer"
-              aria-label="Open Search Spotlight"
-            >
-              <Search size={15} />
-            </button>
+          {/* Right Controls */}
+          <div className="flex items-center gap-1 sm:gap-2 flex-shrink-0">
+            {/* Search ⌘K Pill (Shown directly only in Detailed mode on sm+) */}
+            {displayMode === 'detailed' && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setShowCommandFinder(true)}
+                  className="hidden sm:inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-slate-200/80 dark:border-slate-700/80 bg-white/80 dark:bg-slate-800/80 backdrop-blur shadow-xs text-xs font-bold text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white transition-all cursor-pointer"
+                  title={isUrdu ? 'تلاش کریں (Cmd+K)' : 'Quick Finder (Cmd+K)'}
+                >
+                  <Search size={14} className="text-slate-400" />
+                  <span>{isUrdu ? 'تلاش کریں...' : 'Search...'}</span>
+                  <kbd className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-700 text-[10px] font-mono text-slate-400 border border-slate-200/70 dark:border-slate-600">
+                    ⌘K
+                  </kbd>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowCommandFinder(true)}
+                  className="sm:hidden flex items-center justify-center size-8 rounded-full border border-slate-200/80 dark:border-slate-700/80 bg-white/80 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 cursor-pointer"
+                  aria-label="Open Search Spotlight"
+                >
+                  <Search size={15} />
+                </button>
+              </>
+            )}
 
             {/* Language Switcher */}
             <LanguageSwitcher />
@@ -687,120 +713,202 @@ export default function ViewerDashboard() {
             {/* Frosted Sun / Moon Theme Toggle */}
             <ThemeToggle />
 
-            {/* Quick Super Admin Mode Switcher */}
-            <button
-              type="button"
-              onClick={toggleAdminMode}
-              className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-extrabold border transition-all cursor-pointer ${
-                isAdmin
-                  ? 'bg-amber-500 text-white border-amber-600 shadow-sm animate-pulse'
-                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-200'
-              }`}
-              title="Toggle Super Admin Reconciliation Ledger"
-            >
-              <ShieldCheck size={14} />
-              <span>{isAdmin ? (isUrdu ? 'ایڈمن موڈ آن' : 'Admin Active') : (isUrdu ? 'ایڈمن موڈ' : 'Admin Mode')}</span>
-            </button>
+            {/* Primary Pay Dues Button (Cleanly present on single sticky bar in Simplified View; also on 2xl Detailed) */}
+            {FEATURE_FLAGS.SHOW_BANK_DETAILS_MODAL && (
+              <button
+                type="button"
+                onClick={() => setShowBankDetailsModal(true)}
+                className={`${
+                  displayMode === 'simplified' ? 'flex' : 'hidden 2xl:flex'
+                } items-center gap-1 sm:gap-1.5 px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-700 hover:to-teal-800 text-white text-[11px] sm:text-sm font-black shadow-sm transition-all active:scale-95 flex-shrink-0 whitespace-nowrap cursor-pointer`}
+                title={isUrdu ? 'فیس جمع کریں / بینک تفصیلات' : 'Pay Dues / Bank Details'}
+              >
+                <Landmark size={14} className="shrink-0 sm:w-4 sm:h-4" />
+                <span className="hidden sm:inline">
+                  {isUrdu ? 'فیس جمع کریں' : 'Pay Dues'}
+                </span>
+                <span className="sm:hidden">
+                  {isUrdu ? 'ادائیگی' : 'Pay'}
+                </span>
+              </button>
+            )}
 
-            {/* Desktop Action Buttons (Visible on 2xl and larger screens) */}
-            <div className="hidden 2xl:flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
-              {/* Monthly Payment Due Reminder Notification Button (Desktop) */}
+            {/* Detailed Mode Extra Desktop Action Buttons (Visible 2xl+ when Detailed) */}
+            {displayMode === 'detailed' && (
+              <div className="hidden 2xl:flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setShowPaymentReminderModal(true)}
+                  className="relative flex items-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 dark:hover:bg-amber-900/50 border border-amber-300 dark:border-amber-700/60 text-amber-700 dark:text-amber-300 text-xs sm:text-sm font-black shadow-xs transition-all active:scale-95 flex-shrink-0 whitespace-nowrap cursor-pointer"
+                  title={isUrdu ? 'ماہانہ مینٹیننس فنڈز کی یاد دہانی' : 'Monthly Maintenance Due Reminder (1st – 15th)'}
+                >
+                  <BellRing size={16} className="text-amber-600 dark:text-amber-400" />
+                  <span className={isUrdu ? 'font-urdu' : ''}>{isUrdu ? 'یاد دہانی نوٹس' : 'Due Reminder'}</span>
+                </button>
+
+                <button
+                  onClick={() => setShowWhatsAppSnapshotModal(true)}
+                  className="flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-black shadow-sm transition-all active:scale-95 flex-shrink-0 whitespace-nowrap cursor-pointer"
+                  title="Download 1080px WhatsApp Card Summary"
+                >
+                  <Share2 size={16} />
+                  <span>{t.exportWhatsApp || 'Download WhatsApp Summary'}</span>
+                </button>
+                <button
+                  onClick={() => exportToCSV(monthlyExpenses, totals, currentMonthKey)}
+                  className="flex items-center justify-center rounded-xl h-9 w-9 sm:h-10 sm:w-10 bg-primary/10 text-primary hover:bg-primary hover:text-white transition-colors flex-shrink-0 cursor-pointer"
+                  title="Export CSV"
+                >
+                  <span className="material-symbols-outlined text-sm sm:text-base">download</span>
+                </button>
+                <button
+                  onClick={printReport}
+                  className="flex items-center justify-center rounded-xl h-9 w-9 sm:h-10 sm:w-10 bg-primary/10 text-primary hover:bg-primary hover:text-white transition-colors flex-shrink-0 cursor-pointer"
+                  title="Print Report"
+                >
+                  <span className="material-symbols-outlined text-sm sm:text-base">print</span>
+                </button>
+              </div>
+            )}
+
+            {/* Compact "⋯ More" Dropdown Menu in Simplified View (Hides CSV/Print/Search/WhatsApp/Reminder utilities) */}
+            {displayMode === 'simplified' && (
+              <div ref={moreMenuRef} className="relative">
+                <button
+                  type="button"
+                  onClick={() => setShowMoreMenu((prev) => !prev)}
+                  className="flex items-center justify-center gap-1 h-8 sm:h-9 px-2 sm:px-3 rounded-xl border border-slate-200/80 dark:border-slate-700/80 bg-white/80 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-extrabold transition-colors cursor-pointer shrink-0"
+                  aria-expanded={showMoreMenu}
+                  aria-label="More options"
+                  title={isUrdu ? 'مزید اختیارات' : 'More tools & options'}
+                >
+                  <MoreHorizontal size={16} />
+                  <span className="hidden sm:inline">{isUrdu ? 'مزید' : 'More'}</span>
+                </button>
+
+                {showMoreMenu && (
+                  <div className="absolute right-0 mt-2 w-56 rounded-2xl glass-panel border border-slate-200/80 dark:border-white/15 bg-white/95 dark:bg-slate-900/95 shadow-2xl p-1.5 z-50 space-y-0.5 text-xs font-bold text-slate-700 dark:text-slate-200">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowMoreMenu(false)
+                        setShowCommandFinder(true)
+                      }}
+                      className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer text-start"
+                    >
+                      <span className="flex items-center gap-2">
+                        <Search size={14} className="text-slate-500" />
+                        <span>{isUrdu ? 'تلاش کریں' : 'Search Dashboard'}</span>
+                      </span>
+                      <kbd className="text-[10px] font-mono text-slate-400">⌘K</kbd>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowMoreMenu(false)
+                        setShowPaymentReminderModal(true)
+                      }}
+                      className="w-full flex items-center gap-2 px-3 py-2.5 rounded-xl hover:bg-amber-50 dark:hover:bg-amber-950/40 text-amber-700 dark:text-amber-300 transition-colors cursor-pointer text-start"
+                    >
+                      <BellRing size={14} />
+                      <span>{isUrdu ? 'ماہانہ یاد دہانی نوٹس' : 'Due Reminder Notice'}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowMoreMenu(false)
+                        setShowWhatsAppSnapshotModal(true)
+                      }}
+                      className="w-full flex items-center gap-2 px-3 py-2.5 rounded-xl hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 transition-colors cursor-pointer text-start"
+                    >
+                      <Share2 size={14} />
+                      <span>{isUrdu ? 'واٹس ایپ سمری کارڈ' : 'WhatsApp Summary Card'}</span>
+                    </button>
+
+                    <div className="my-1 border-t border-slate-200/70 dark:border-white/10" />
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowMoreMenu(false)
+                        exportToCSV(monthlyExpenses, totals, currentMonthKey)
+                      }}
+                      className="w-full flex items-center gap-2 px-3 py-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer text-start"
+                    >
+                      <Download size={14} className="text-primary" />
+                      <span>{isUrdu ? 'CSV ڈاؤن لوڈ کریں' : 'Export CSV'}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowMoreMenu(false)
+                        printReport()
+                      }}
+                      className="w-full flex items-center gap-2 px-3 py-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer text-start"
+                    >
+                      <Printer size={14} className="text-primary" />
+                      <span>{isUrdu ? 'رپورٹ پرنٹ کریں' : 'Print Report'}</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Row 2: Action Buttons Bar (Shown ONLY in Detailed Report mode below 2xl) */}
+        {displayMode === 'detailed' && (
+          <div className="2xl:hidden border-t border-slate-200/80 dark:border-slate-800/80 bg-slate-50/90 dark:bg-slate-900/90 px-3 py-2">
+            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5">
               <button
                 type="button"
                 onClick={() => setShowPaymentReminderModal(true)}
-                className="relative flex items-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 dark:hover:bg-amber-900/50 border border-amber-300 dark:border-amber-700/60 text-amber-700 dark:text-amber-300 text-xs sm:text-sm font-black shadow-xs transition-all active:scale-95 flex-shrink-0 whitespace-nowrap cursor-pointer"
-                title={isUrdu ? 'ماہانہ مینٹیننس فنڈز کی یاد دہانی' : 'Monthly Maintenance Due Reminder (1st – 15th)'}
+                className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700/60 text-amber-700 dark:text-amber-300 hover:bg-amber-100 text-xs font-black shadow-xs transition-all active:scale-95 whitespace-nowrap shrink-0 cursor-pointer"
+                title={isUrdu ? 'ماہانہ مینٹیننس فنڈز کی یاد دہانی' : 'Monthly Due Reminder (1st – 15th)'}
               >
-                <div className="relative">
-                  <BellRing size={16} className="text-amber-600 dark:text-amber-400" />
-                  <span className="absolute -top-1 -right-1 flex h-2 w-2">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75" />
-                    <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500" />
-                  </span>
-                </div>
-                <span className={isUrdu ? 'font-urdu' : ''}>{isUrdu ? 'یاد دہانی نوٹس' : 'Due Reminder'}</span>
+                <BellRing size={14} className="shrink-0 text-amber-600 dark:text-amber-400" />
+                <span className={isUrdu ? 'font-urdu' : ''}>{isUrdu ? 'یاد دہانی' : 'Due Notice'}</span>
               </button>
 
-              {/* Bank & Raast Details Button */}
               {FEATURE_FLAGS.SHOW_BANK_DETAILS_MODAL && (
                 <button
                   type="button"
                   onClick={() => setShowBankDetailsModal(true)}
-                  className="flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-700 hover:to-teal-800 text-white text-xs sm:text-sm font-black shadow-sm transition-all active:scale-95 flex-shrink-0 whitespace-nowrap cursor-pointer"
+                  className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-700 hover:to-teal-800 text-white text-xs font-black shadow-sm transition-all active:scale-95 whitespace-nowrap shrink-0 cursor-pointer"
                   title={isUrdu ? 'سوسائٹی بینک اکاؤنٹ و راست تفصیلات' : 'Community Bank Account & Raast Details'}
                 >
-                  <Landmark size={16} />
+                  <Landmark size={15} className="shrink-0" />
                   <span>{t.payDuesBtn || (isUrdu ? 'بینک تفصیلات و ادائیگی' : 'Pay Dues / Bank Details')}</span>
                 </button>
               )}
               <button
                 onClick={() => setShowWhatsAppSnapshotModal(true)}
-                className="flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-black shadow-sm transition-all active:scale-95 flex-shrink-0 whitespace-nowrap cursor-pointer"
+                className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-sm transition-all active:scale-95 whitespace-nowrap shrink-0 cursor-pointer"
                 title="Download 1080px WhatsApp Card Summary"
               >
-                <Share2 size={16} />
-                <span className="hidden sm:inline">{t.exportWhatsApp || 'Download WhatsApp Summary'}</span>
-                <span className="sm:hidden">{isUrdu ? 'واٹس ایپ سمری' : 'WhatsApp Card'}</span>
+                <Share2 size={15} className="shrink-0" />
+                <span>{isUrdu ? 'واٹس ایپ سمری' : 'WhatsApp Summary'}</span>
               </button>
-              <button onClick={() => exportToCSV(monthlyExpenses, totals, currentMonthKey)} className="flex items-center justify-center rounded-xl h-9 w-9 sm:h-10 sm:w-10 bg-primary/10 text-primary hover:bg-primary hover:text-white transition-colors flex-shrink-0 cursor-pointer" title="Export CSV">
-                <span className="material-symbols-outlined text-sm sm:text-base">download</span>
+              <button
+                onClick={() => exportToCSV(monthlyExpenses, totals, currentMonthKey)}
+                className="flex items-center justify-center rounded-xl h-9 w-9 bg-primary/10 text-primary hover:bg-primary hover:text-white transition-colors shrink-0 cursor-pointer"
+                title="Export CSV"
+              >
+                <span className="material-symbols-outlined text-base">download</span>
               </button>
-              <button onClick={printReport} className="flex items-center justify-center rounded-xl h-9 w-9 sm:h-10 sm:w-10 bg-primary/10 text-primary hover:bg-primary hover:text-white transition-colors flex-shrink-0 cursor-pointer" title="Print Report">
-                <span className="material-symbols-outlined text-sm sm:text-base">print</span>
+              <button
+                onClick={printReport}
+                className="flex items-center justify-center rounded-xl h-9 w-9 bg-primary/10 text-primary hover:bg-primary hover:text-white transition-colors shrink-0 cursor-pointer"
+                title="Print Report"
+              >
+                <span className="material-symbols-outlined text-base">print</span>
               </button>
             </div>
           </div>
-        </div>
-
-        {/* Row 2: Action Buttons Bar (Visible below 2xl so 1280px and 1440px desktop layouts never clip or push buttons offscreen) */}
-        <div className="2xl:hidden border-t border-slate-200/80 dark:border-slate-800/80 bg-slate-50/90 dark:bg-slate-900/90 px-3 py-2">
-          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5">
-            {/* Payment Due Reminder Notification Button (Mobile) */}
-            <button
-              type="button"
-              onClick={() => setShowPaymentReminderModal(true)}
-              className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700/60 text-amber-700 dark:text-amber-300 hover:bg-amber-100 text-xs font-black shadow-xs transition-all active:scale-95 whitespace-nowrap shrink-0 cursor-pointer"
-              title={isUrdu ? 'ماہانہ مینٹیننس فنڈز کی یاد دہانی' : 'Monthly Due Reminder (1st – 15th)'}
-            >
-              <BellRing size={14} className="shrink-0 text-amber-600 dark:text-amber-400" />
-              <span className={isUrdu ? 'font-urdu' : ''}>{isUrdu ? 'یاد دہانی' : 'Due Notice'}</span>
-            </button>
-
-            {FEATURE_FLAGS.SHOW_BANK_DETAILS_MODAL && (
-              <button
-                type="button"
-                onClick={() => setShowBankDetailsModal(true)}
-                className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-700 hover:to-teal-800 text-white text-xs font-black shadow-sm transition-all active:scale-95 whitespace-nowrap shrink-0 cursor-pointer"
-                title={isUrdu ? 'سوسائٹی بینک اکاؤنٹ و راست تفصیلات' : 'Community Bank Account & Raast Details'}
-              >
-                <Landmark size={15} className="shrink-0" />
-                <span>{t.payDuesBtn || (isUrdu ? 'بینک تفصیلات و ادائیگی' : 'Pay Dues / Bank Details')}</span>
-              </button>
-            )}
-            <button
-              onClick={() => setShowWhatsAppSnapshotModal(true)}
-              className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-sm transition-all active:scale-95 whitespace-nowrap shrink-0 cursor-pointer"
-              title="Download 1080px WhatsApp Card Summary"
-            >
-              <Share2 size={15} className="shrink-0" />
-              <span>{isUrdu ? 'واٹس ایپ سمری' : 'WhatsApp Summary'}</span>
-            </button>
-            <button
-              onClick={() => exportToCSV(monthlyExpenses, totals, currentMonthKey)}
-              className="flex items-center justify-center rounded-xl h-9 w-9 bg-primary/10 text-primary hover:bg-primary hover:text-white transition-colors shrink-0 cursor-pointer"
-              title="Export CSV"
-            >
-              <span className="material-symbols-outlined text-base">download</span>
-            </button>
-            <button
-              onClick={printReport}
-              className="flex items-center justify-center rounded-xl h-9 w-9 bg-primary/10 text-primary hover:bg-primary hover:text-white transition-colors shrink-0 cursor-pointer"
-              title="Print Report"
-            >
-              <span className="material-symbols-outlined text-base">print</span>
-            </button>
-          </div>
-        </div>
+        )}
       </header>
 
       {/* Main Layout Container with Desktop Sidebar Navigation */}
@@ -811,231 +919,304 @@ export default function ViewerDashboard() {
           onSelectSection={setActiveSection}
           onOpenBankDetails={() => setShowBankDetailsModal(true)}
           isAdmin={isAdmin}
+          displayMode={displayMode}
         />
 
-        <main className="flex-1 min-w-0 w-full space-y-8">
-          {/* Section: Overview & Key Financial Indicators */}
-          <section id="overview" className="space-y-6">
-            {/* Resident Identity & WhatsApp Group Welcome Banner */}
-            {resident ? (
-              <div className="bg-emerald-50/90 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 rounded-2xl p-4 sm:px-6 sm:py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
-                <div className="flex items-center gap-3.5">
-                  <div className="size-11 rounded-2xl bg-emerald-600 text-white flex items-center justify-center font-bold text-sm shadow-md shadow-emerald-600/20 flex-shrink-0">
-                    <UserCheck size={22} />
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-slate-100">
-                        {isUrdu ? `خوش آمدید، ${resident.name}!` : `Welcome, ${resident.name}!`}
-                      </span>
-                      <span className={`text-[11px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full border ${
-                        (resident.group || detectedGroup || '').includes('7D')
-                          ? 'bg-blue-100 text-blue-800 border-blue-200 dark:bg-blue-900/60 dark:text-blue-200 dark:border-blue-800'
-                          : (resident.group || detectedGroup || '').includes('Hanzalla')
-                          ? 'bg-emerald-100 text-emerald-800 border-emerald-200 dark:bg-emerald-900/60 dark:text-emerald-200 dark:border-emerald-800'
-                          : 'bg-purple-100 text-purple-800 border-purple-200 dark:bg-purple-900/60 dark:text-purple-200 dark:border-purple-800'
-                      }`}>
-                        {resident.group || detectedGroup || (isUrdu ? 'کمیونٹی رہائشی' : 'Community Resident')}
-                      </span>
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300">
-                        {isUrdu ? 'مصدقہ رہائشی' : 'Verified Resident'}
-                      </span>
-                    </div>
-                    <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
-                      {isUrdu ? 'کمیونٹی شناخت:' : 'Community Identity:'} <strong className="text-slate-800 dark:text-slate-200">{resident.group || detectedGroup || (isUrdu ? 'کمیونٹی رہائشی' : 'Community Resident')}</strong>
-                      {(resident.houseAddress || resident.houseNo) ? ` • ${isUrdu ? 'پتہ:' : 'Address:'} ${resident.houseAddress || resident.houseNo}` : ''} {resident.phone ? `• ${isUrdu ? 'رابطہ:' : 'Contact:'} ${resident.phone}` : ''}
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-3 self-end sm:self-auto flex-wrap">
-                  <button
-                    onClick={() => setShowCheckInModal(true)}
-                    className="text-xs font-bold text-emerald-800 dark:text-emerald-300 hover:text-emerald-950 hover:underline cursor-pointer"
-                  >
-                    {isUrdu ? 'پروفائل تبدیل کریں' : 'Switch Profile'}
-                  </button>
-                  <span className="text-emerald-300 dark:text-emerald-700 hidden sm:inline">•</span>
-                  <button
-                    onClick={handleClearIdentity}
-                    className="text-xs text-slate-500 hover:text-red-600 cursor-pointer"
-                    title="Forget saved profile on this device"
-                  >
-                    {isUrdu ? 'لاگ آؤٹ' : 'Logout'}
-                  </button>
-                </div>
+        <main className="flex-1 min-w-0 w-full space-y-6 sm:space-y-8">
+          {/* ─── Top Dual-Mode View Switcher (Simplified View Default vs Detailed Report) ─── */}
+          <div
+            role="tablist"
+            aria-label={isUrdu ? 'ڈیش بورڈ دیکھنے کا انداز' : 'Dashboard View Mode'}
+            className="glass-panel p-1.5 sm:p-2 rounded-2xl sm:rounded-3xl border border-white/80 dark:border-white/15 shadow-lg grid grid-cols-2 gap-1.5 sm:gap-2"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={displayMode === 'simplified'}
+              onClick={() => handleModeChange('simplified')}
+              className={`min-h-[48px] sm:min-h-[54px] px-3 sm:px-5 py-2 rounded-xl sm:rounded-2xl font-black text-xs sm:text-base flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-2 transition-all cursor-pointer ${
+                displayMode === 'simplified'
+                  ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-md shadow-emerald-600/30'
+                  : 'text-slate-700 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-white/10'
+              }`}
+            >
+              <span className="flex items-center gap-1.5 whitespace-nowrap">
+                <span>✨</span>
+                <span>{isUrdu ? 'آسان خلاصہ' : 'Simplified View'}</span>
+              </span>
+              <span
+                className={`text-[10px] sm:text-xs font-bold font-urdu whitespace-nowrap ${
+                  displayMode === 'simplified' ? 'text-emerald-100' : 'text-slate-500 dark:text-slate-400'
+                }`}
+              >
+                {isUrdu ? 'Simplified View' : 'آسان خلاصہ'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              role="tab"
+              aria-selected={displayMode === 'detailed'}
+              onClick={() => handleModeChange('detailed')}
+              className={`min-h-[48px] sm:min-h-[54px] px-3 sm:px-5 py-2 rounded-xl sm:rounded-2xl font-black text-xs sm:text-base flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-2 transition-all cursor-pointer ${
+                displayMode === 'detailed'
+                  ? 'bg-gradient-to-r from-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30'
+                  : 'text-slate-700 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-white/10'
+              }`}
+            >
+              <span className="flex items-center gap-1.5 whitespace-nowrap">
+                <span>📊</span>
+                <span>{isUrdu ? 'مکمل مالیاتی رپورٹ' : 'Detailed Report'}</span>
+              </span>
+              <span
+                className={`text-[10px] sm:text-xs font-bold font-urdu whitespace-nowrap ${
+                  displayMode === 'detailed' ? 'text-indigo-100' : 'text-slate-500 dark:text-slate-400'
+                }`}
+              >
+                {isUrdu ? 'Detailed Report' : 'مکمل مالیاتی رپورٹ'}
+              </span>
+            </button>
+          </div>
+
+          {/* Compact Optional Resident Identification Strip */}
+          {resident ? (
+            <div className="glass-surface rounded-2xl px-4 py-2.5 border border-emerald-300/70 dark:border-emerald-700/50 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="size-7 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                  <UserCheck size={15} />
+                </span>
+                <span className="font-extrabold text-slate-900 dark:text-slate-100 truncate">
+                  {isUrdu ? `خوش آمدید، ${resident.name}!` : `Welcome, ${resident.name}!`}
+                </span>
+                {(resident.houseAddress || resident.houseNo) && (
+                  <span className="hidden sm:inline text-slate-500 dark:text-slate-400 font-semibold truncate">
+                    • {resident.houseAddress || resident.houseNo}
+                  </span>
+                )}
               </div>
-            ) : detectedGroup ? (
-              <div className="bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-slate-800 dark:to-slate-800/80 border border-blue-200/80 dark:border-slate-700 rounded-2xl p-4 sm:px-6 sm:py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
-                <div className="flex items-center gap-3.5">
-                  <div className="size-11 rounded-2xl bg-primary text-white flex items-center justify-center font-bold text-sm shadow-md shadow-primary/20 flex-shrink-0">
-                    <MessageSquare size={22} />
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-sm sm:text-base font-extrabold text-slate-800 dark:text-slate-100">
-                        {isUrdu ? 'خوش آمدید! واٹس ایپ گروپ سے تشریف لائے ہیں:' : 'Welcome! Visiting from WhatsApp Group:'}
-                      </span>
-                      <span className="text-xs font-black px-2.5 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
-                        {detectedGroup}
-                      </span>
-                    </div>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                      {isUrdu ? 'اپنا نام اور گھر کا پتہ اس ڈیوائس سے لنک کرنے کے لیے "شناخت درج کریں" پر کلک کریں۔' : 'Tap "Identify Yourself" to link your Name & House Address to this device.'}
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2 self-start sm:self-auto">
-                  <button
-                    onClick={() => setShowCheckInModal(true)}
-                    className="bg-primary hover:bg-primary-hover text-white text-xs font-extrabold px-4 py-2.5 rounded-xl transition-all shadow-sm flex items-center justify-center gap-2 active:scale-98 cursor-pointer"
-                  >
-                    <UserCheck size={15} /> {isUrdu ? 'شناخت درج کریں' : 'Identify Yourself'}
-                  </button>
-                </div>
+              <div className="flex items-center gap-2.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setShowCheckInModal(true)}
+                  className="font-bold text-emerald-700 dark:text-emerald-300 hover:underline cursor-pointer"
+                >
+                  {isUrdu ? 'تبدیل کریں' : 'Switch'}
+                </button>
+                <span className="text-slate-300 dark:text-slate-600">•</span>
+                <button
+                  type="button"
+                  onClick={handleClearIdentity}
+                  className="text-slate-500 hover:text-rose-600 cursor-pointer"
+                >
+                  {isUrdu ? 'لاگ آؤٹ' : 'Logout'}
+                </button>
               </div>
-            ) : (
-              <div className="bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-slate-800 dark:to-slate-800/80 border border-blue-200/80 dark:border-slate-700 rounded-2xl p-4 sm:px-6 sm:py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
-                <div className="flex items-center gap-3.5">
-                  <div className="size-11 rounded-2xl bg-primary text-white flex items-center justify-center font-bold text-sm shadow-md shadow-primary/20 flex-shrink-0">
-                    <User size={22} />
-                  </div>
-                  <div>
-                    <p className="text-sm font-extrabold text-slate-800 dark:text-slate-100">
-                      {isUrdu ? 'کمیونٹی اخراجات پورٹل میں خوش آمدید' : 'Welcome to the Community Expense Portal'}
-                    </p>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                      {isUrdu ? 'واٹس ایپ گروپ ممبر ہونا ضروری نہیں۔ ماہانہ مالیاتی اکاؤنٹس، پانی کا شیڈول اور کمیونٹی ریکارڈ دیکھیں۔' : 'No WhatsApp group membership required! Browse monthly financial accounts, check water schedule, and community records.'}
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2 self-start sm:self-auto">
-                  <button
-                    onClick={() => setShowCheckInModal(true)}
-                    className="bg-primary hover:bg-primary-hover text-white text-xs font-extrabold px-4 py-2.5 rounded-xl transition-all shadow-sm flex items-center justify-center gap-2 active:scale-98 cursor-pointer"
-                  >
-                    <UserCheck size={15} /> {isUrdu ? 'شناخت درج کریں' : 'Identify Yourself'}
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {/* Header Section with Month Selector */}
-            <Header
-              selectedMonth={selectedMonth}
-              selectedYear={selectedYear}
-              onMonthChange={handleMonthChange}
-              onYearChange={handleYearChange}
-              isAdmin={isAdmin}
-            />
-
-            {/* What Changed This Month? Headline Variance Banner */}
-            <MonthlyVarianceBanner
-              selectedMonth={currentMonthKey}
-              allExpenses={data.expenses || []}
-              currency={data.settings?.currency || 'PKR'}
-            />
-
-            {/* Summary Cards */}
-            <SummaryCards
-              openingBalance={totals?.record?.openingBalance ?? 0}
-              monthlyCollection={totals?.record?.monthlyCollection ?? 0}
-              totalExpense={totals?.totalExpense ?? 0}
-              netCashFlow={totals?.netCashFlow ?? 0}
-              status={totals?.status || 'Surplus'}
-              closingBalance={totals?.closingBalance ?? 0}
-              isOverdrawn={totals?.isOverdrawn ?? false}
-              saving={totals?.saving ?? 0}
-              totalSaving={totals?.totalSaving ?? 0}
-              currency={data?.settings?.currency || 'PKR'}
-              isNoData={totals?.record?.isNoData ?? false}
-              settings={data?.settings}
-              targetCollection={data?.settings?.defaultMonthlyCollection || 300000}
-            />
-
-            {/* Contextual Dynamic Resident Alert Banner (Deficit vs Surplus) */}
-            <DynamicAlertBanner
-              netCashFlow={totals?.netCashFlow ?? 0}
-              currency={data?.settings?.currency || 'PKR'}
-              customNote={totals?.record?.note}
-              isNoData={totals?.record?.isNoData ?? false}
-            />
-          </section>
-
-          {/* ================= SUPER ADMIN RECONCILIATION ENGINE ================= */}
-          {isAdmin && (
-            <section id="admin-ledger" className="bg-slate-50/80 dark:bg-slate-900/60 p-4 sm:p-6 rounded-3xl border-2 border-amber-500/40 shadow-lg">
-              <div className="flex items-center justify-between mb-2">
-                <div className="flex items-center gap-2">
-                  <span className="size-2 rounded-full bg-amber-500 animate-pulse" />
-                  <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-slate-100">
-                    {isUrdu ? 'سپر ایڈمن وصولی و مصدقہ فنڈز جائزہ' : 'Super Admin Payment Reconciliation & Resident Ledger'}
-                  </h3>
-                </div>
-                <span className="text-xs font-bold text-amber-700 dark:text-amber-300 bg-amber-100 dark:bg-amber-950/70 px-2.5 py-0.5 rounded-full border border-amber-300/60">
-                  {isUrdu ? 'سپر ایڈمن لاگ ان' : 'Super Admin Active'}
+            </div>
+          ) : (
+            <div className="glass-surface rounded-2xl px-4 py-2.5 border border-blue-200/70 dark:border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="size-7 rounded-xl bg-primary/15 text-primary flex items-center justify-center shrink-0">
+                  {detectedGroup ? <MessageSquare size={15} /> : <User size={15} />}
+                </span>
+                <span className="font-bold text-slate-700 dark:text-slate-200 truncate">
+                  {detectedGroup
+                    ? isUrdu
+                      ? `واٹس ایپ گروپ: ${detectedGroup}`
+                      : `Group: ${detectedGroup}`
+                    : isUrdu
+                    ? 'سیکٹر 7D/1 کمیونٹی اخراجات پورٹل'
+                    : 'Sector 7D/1 Community Expense Portal'}
                 </span>
               </div>
-              <AdminReconciliationTable
-                currentMonth={selectedMonth}
-                currentYear={selectedYear}
-                previousMonthRevenue={previousMonthData?.collection || 282250}
-              />
-            </section>
+              <button
+                type="button"
+                onClick={() => setShowCheckInModal(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/12 hover:bg-primary/20 text-primary dark:text-emerald-300 border border-primary/25 font-extrabold transition-colors cursor-pointer shrink-0"
+              >
+                <UserCheck size={13} />
+                <span>{isUrdu ? 'شناخت درج کریں' : 'Identify Yourself'}</span>
+              </button>
+            </div>
           )}
 
-          {/* Water Supply Tracker */}
-          <section id="water-supply">
-            <WaterSupplyTracker 
-              entries={(() => {
-                const ws = data.waterSupply?.find(item => item.id === currentMonthKey)
-                if (!ws) return []
-                if (ws.entries) return ws.entries
-                if (ws.start) return [{ id: 'legacy', start: ws.start, end: ws.end }]
-                return []
-              })()} 
-              allWaterSupply={data.waterSupply || []}
-              isAdmin={isAdmin}
-            />
-          </section>
+          {/* Smooth GSAP-Animated Tab Body */}
+          <div ref={tabContentRef} className="space-y-8">
+            {/* Section: Overview & Key Financial Indicators */}
+            <section id="overview" className="space-y-6">
+              {/* Header Section with Month Selector */}
+              <Header
+                selectedMonth={selectedMonth}
+                selectedYear={selectedYear}
+                onMonthChange={handleMonthChange}
+                onYearChange={handleYearChange}
+                isAdmin={isAdmin}
+              />
 
-          {/* 3D Month-over-Month Comparison & Charts */}
-          <section id="comparison-charts" className="space-y-8">
-            <MonthComparison3D
-              previousMonth={previousMonthData}
-              currentMonth={currentMonthData}
-              currency={data?.settings?.currency || 'PKR'}
-            />
+              {/* Detailed Report Only: What Changed Variance Banner */}
+              {displayMode === 'detailed' && (
+                <MonthlyVarianceBanner
+                  selectedMonth={currentMonthKey}
+                  allExpenses={data.expenses || []}
+                  currency={data.settings?.currency || 'PKR'}
+                />
+              )}
 
-            {/* 3D Expense Breakdown & Category Allocation */}
-            <Charts
-              expenses={monthlyExpenses}
-              allExpenses={data.expenses}
-              monthlyRecords={data.monthlyRecords}
-              selectedMonth={currentMonthKey}
-              totalExpense={totals?.totalExpense}
-              currency={data?.settings?.currency || 'PKR'}
-            />
-          </section>
+              {/* Summary Cards (3 Plain Cards in Simplified | Full 5-Card Deck/Grid in Detailed) */}
+              <SummaryCards
+                mode={displayMode}
+                openingBalance={totals?.record?.openingBalance ?? 0}
+                monthlyCollection={totals?.record?.monthlyCollection ?? 0}
+                totalExpense={totals?.totalExpense ?? 0}
+                netCashFlow={totals?.netCashFlow ?? 0}
+                status={totals?.status || 'Surplus'}
+                closingBalance={totals?.closingBalance ?? 0}
+                isOverdrawn={totals?.isOverdrawn ?? false}
+                saving={totals?.saving ?? 0}
+                totalSaving={totals?.totalSaving ?? 0}
+                currency={data?.settings?.currency || 'PKR'}
+                isNoData={totals?.record?.isNoData ?? false}
+                settings={data?.settings}
+                targetCollection={data?.settings?.defaultMonthlyCollection || 300000}
+              />
 
-          {/* Main Expense Comparison Table */}
-          <section id="expense-table">
-            <ExpenseTable
-              expenses={monthlyExpenses}
-              allExpenses={data.expenses}
-              settings={data.settings}
-              selectedMonth={currentMonthKey}
-              totals={totals}
-              isAdmin={isAdmin}
-            />
-          </section>
+              {/* Simplified View Optional Collapsed Comparison Toggle */}
+              {displayMode === 'simplified' && (
+                <div className="space-y-4">
+                  <div className="flex justify-center">
+                    <button
+                      type="button"
+                      onClick={() => setShowSimplifiedComparison((prev) => !prev)}
+                      className="inline-flex items-center gap-2 min-h-[44px] px-5 py-2.5 rounded-2xl glass-card border border-indigo-400/35 hover:border-indigo-400/70 text-indigo-800 dark:text-indigo-200 text-xs sm:text-sm font-black shadow-sm transition-all active:scale-97 cursor-pointer"
+                    >
+                      <BarChart3 size={17} className="text-indigo-600 dark:text-indigo-300 shrink-0" />
+                      <span>
+                        {isUrdu
+                          ? 'پچھلے مہینے سے موازنہ کریں'
+                          : 'Compare With Last Month / پچھلے مہینے سے موازنہ کریں'}
+                      </span>
+                      <ChevronDown
+                        size={16}
+                        className={`transition-transform duration-300 ${
+                          showSimplifiedComparison ? 'rotate-180' : ''
+                        }`}
+                      />
+                    </button>
+                  </div>
 
-          {/* Scope, Governance, Contacts & Resident Reviews */}
-          <section id="feedback" className="space-y-8">
-            {/* Scope & Governance (Left) + Management Contacts & Queries (Right) */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-              <ScopeGovernanceSection t={t} isUrdu={isUrdu} />
-              <ManagementContactsSection settings={data?.settings} t={t} isUrdu={isUrdu} />
-            </div>
+                  {showSimplifiedComparison && (
+                    <MonthComparison3D
+                      previousMonth={previousMonthData}
+                      currentMonth={currentMonthData}
+                      currency={data?.settings?.currency || 'PKR'}
+                    />
+                  )}
+                </div>
+              )}
+
+              {/* Detailed Report Only: Contextual Dynamic Resident Alert Banner */}
+              {displayMode === 'detailed' && (
+                <DynamicAlertBanner
+                  netCashFlow={totals?.netCashFlow ?? 0}
+                  currency={data?.settings?.currency || 'PKR'}
+                  customNote={totals?.record?.note}
+                  isNoData={totals?.record?.isNoData ?? false}
+                />
+              )}
+            </section>
+
+            {/* ================= SUPER ADMIN RECONCILIATION ENGINE (?admin=true) ================= */}
+            {isAdmin && (
+              <section id="admin-ledger" className="bg-slate-50/80 dark:bg-slate-900/60 p-4 sm:p-6 rounded-3xl border-2 border-amber-500/40 shadow-lg">
+                <div className="flex items-center justify-between mb-2">
+                  <div className="flex items-center gap-2">
+                    <span className="size-2 rounded-full bg-amber-500 animate-pulse" />
+                    <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-slate-100">
+                      {isUrdu ? 'سپر ایڈمن وصولی و مصدقہ فنڈز جائزہ' : 'Super Admin Payment Reconciliation & Resident Ledger'}
+                    </h3>
+                  </div>
+                  <span className="text-xs font-bold text-amber-700 dark:text-amber-300 bg-amber-100 dark:bg-amber-950/70 px-2.5 py-0.5 rounded-full border border-amber-300/60">
+                    {isUrdu ? 'سپر ایڈمن لاگ ان' : 'Super Admin Active'}
+                  </span>
+                </div>
+                <AdminReconciliationTable
+                  currentMonth={selectedMonth}
+                  currentYear={selectedYear}
+                  previousMonthRevenue={previousMonthData?.collection || 282250}
+                />
+              </section>
+            )}
+
+            {/* Water Supply Tracker */}
+            <section id="water-supply">
+              <WaterSupplyTracker
+                simplified={displayMode === 'simplified'}
+                entries={(() => {
+                  const ws = data.waterSupply?.find(item => item.id === currentMonthKey)
+                  if (!ws) return []
+                  if (ws.entries) return ws.entries
+                  if (ws.start) return [{ id: 'legacy', start: ws.start, end: ws.end }]
+                  return []
+                })()}
+                allWaterSupply={data.waterSupply || []}
+                isAdmin={isAdmin}
+              />
+            </section>
+
+            {/* Detailed Report Only: 3D Month-over-Month Comparison & Multi-Range Charts */}
+            {displayMode === 'detailed' && (
+              <section id="comparison-charts" className="space-y-8">
+                <MonthComparison3D
+                  previousMonth={previousMonthData}
+                  currentMonth={currentMonthData}
+                  currency={data?.settings?.currency || 'PKR'}
+                />
+
+                <Charts
+                  expenses={monthlyExpenses}
+                  allExpenses={data.expenses}
+                  monthlyRecords={data.monthlyRecords}
+                  selectedMonth={currentMonthKey}
+                  totalExpense={totals?.totalExpense}
+                  currency={data?.settings?.currency || 'PKR'}
+                />
+              </section>
+            )}
+
+            {/* Visual-First Expense List (Simplified vs Full MoM Table in Detailed) */}
+            <section id="expense-table">
+              <ExpenseTable
+                simplified={displayMode === 'simplified'}
+                expenses={monthlyExpenses}
+                allExpenses={data.expenses}
+                settings={data.settings}
+                selectedMonth={currentMonthKey}
+                totals={totals}
+                isAdmin={isAdmin}
+              />
+            </section>
+
+            {/* Scope, Governance, Contacts & Resident Reviews */}
+            <section id="feedback" className="space-y-8">
+              {displayMode === 'simplified' ? (
+                /* Simplified View: Single Merged "Need Help? Call or WhatsApp" Card */
+                <ManagementContactsSection
+                  merged
+                  settings={data?.settings}
+                  t={t}
+                  isUrdu={isUrdu}
+                />
+              ) : (
+                /* Detailed Report: Scope & Governance (Left) + Management Contacts (Right) */
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+                  <ScopeGovernanceSection t={t} isUrdu={isUrdu} />
+                  <ManagementContactsSection
+                    merged={false}
+                    settings={data?.settings}
+                    t={t}
+                    isUrdu={isUrdu}
+                  />
+                </div>
+              )}
 
             {/* ─── Resident Reviews & Community Feedback Section ─── */}
             <section className="relative overflow-hidden bg-gradient-to-br from-blue-600/10 via-indigo-600/5 to-purple-600/10 dark:from-slate-800/90 dark:to-slate-900/90 rounded-2xl sm:rounded-3xl p-5 sm:p-7 lg:p-9 border border-blue-500/20 dark:border-slate-700 shadow-sm space-y-6">
@@ -1210,10 +1391,24 @@ export default function ViewerDashboard() {
               )}
             </section>
           </section>
+          </div>
         </main>
       </div>
-      
-      <footer className="bg-white dark:bg-[#060913] border-t border-primary/10 dark:border-white/10 pt-6 pb-[max(5rem,calc(env(safe-area-inset-bottom)+4rem))] lg:pb-10 text-center text-slate-400 text-xs">
+
+      <footer className="bg-white dark:bg-[#060913] border-t border-primary/10 dark:border-white/10 pt-6 pb-[max(5rem,calc(env(safe-area-inset-bottom)+4rem))] lg:pb-10 text-center text-slate-400 text-xs px-4 space-y-3">
+        {/* Compact Governance & Scope Block in Footer */}
+        <div className="max-w-3xl mx-auto px-4 py-2.5 rounded-2xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/80 dark:border-white/10 text-[11px] sm:text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+          <span className="inline-flex items-center gap-1 font-extrabold text-emerald-700 dark:text-emerald-300 mr-1.5">
+            <ShieldCheck size={13} />
+            <span>{t.governanceTitle || 'Scope & Governance'}:</span>
+          </span>
+          <span className={isUrdu ? 'font-urdu' : ''}>
+            {isUrdu
+              ? t.governanceNote || 'انتظامیہ صرف 01 دسمبر 2025 کے بعد کی وصولیوں اور اخراجات کی پابند و جوابدہ ہے۔'
+              : t.governanceNote || 'Covers collections & expenditures managed from Dec 01, 2025 onward for public financial transparency.'}
+          </span>
+        </div>
+
         <div className="flex flex-col sm:flex-row items-center justify-center gap-1.5 sm:gap-3 text-slate-500 dark:text-slate-400 font-medium">
           <span>© 2026 Sector 7D/1 Residents Management System</span>
           <span className="hidden sm:inline text-slate-300 dark:text-slate-600">•</span>
@@ -1640,7 +1835,7 @@ export default function ViewerDashboard() {
           onOpenBankDetails={() => setShowBankDetailsModal(true)}
           onOpenReceiptUpload={() => setShowBankDetailsModal(true)}
           onExportCSV={() => exportToCSV(monthlyExpenses, totals, currentMonthKey)}
-          onToggleAdmin={toggleAdminMode}
+          onToggleAdmin={isAdmin ? toggleAdminMode : null}
           isAdmin={isAdmin}
         />
 
@@ -1663,15 +1858,7 @@ export default function ViewerDashboard() {
           currentYear={selectedYear || 2026}
         />
 
-        {/* Smart Pre-Exit Rating & Review Prompt (Desktop & Mobile) */}
-        <ExitIntentFeedbackModal
-          resident={resident}
-          currentMonthKey={currentMonthKey}
-          onSubmitFeedback={handleExitFeedbackSubmit}
-          isAdmin={isAdmin}
-        />
-
-        {/* Smart Monthly Payment Reminder Modal & Desktop Floating Dock (Active 1st - 15th) */}
+        {/* Smart Monthly Payment Reminder Modal & Desktop Floating Dock (Auto-open disabled on /view) */}
         <MonthlyPaymentReminderModal
           isOpen={showPaymentReminderModal}
           onClose={() => setShowPaymentReminderModal(false)}
@@ -1681,6 +1868,7 @@ export default function ViewerDashboard() {
           selectedYear={selectedYear}
           resident={resident}
           onPayDues={() => setShowBankDetailsModal(true)}
+          disableAutoOpen
         />
       </Suspense>
     </div>

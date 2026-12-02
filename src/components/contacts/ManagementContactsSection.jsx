@@ -1,5 +1,5 @@
 import React, { useRef } from 'react'
-import { motion, useInView, useReducedMotion } from 'framer-motion'
+import { motion as Motion, useInView, useReducedMotion } from 'framer-motion'
 import { PhoneCall, HelpCircle } from 'lucide-react'
 import GlassCard from '../motion/GlassCard'
 import TiltCard from '../motion/TiltCard'
@@ -48,7 +48,7 @@ const AnimatedSectionHeader = ({
       </div>
 
       <div className="h-px w-full bg-slate-200/70 dark:bg-white/10 overflow-hidden rounded-full">
-        <motion.div
+        <Motion.div
           initial={shouldReduceMotion ? { scaleX: 1 } : { scaleX: 0 }}
           animate={
             inView
@@ -68,10 +68,17 @@ const AnimatedSectionHeader = ({
 
 /**
  * ManagementContactsSection
- * Renders both "Management Contacts" and the indigo-tinted "Dashboard Related Queries" support card
- * cleanly stacked in the right column on Desktop and naturally below Scope & Governance on Mobile.
+ * When `merged` is true (Simplified View), combines Management Contacts and
+ * Dashboard Related Queries into ONE clean "Need Help? Call or WhatsApp" card
+ * listing Mr. Majeed, Mr. Fahad Rizwan, and Mr. Syed Bilal Faheem.
+ * When `merged` is false (Detailed Report), keeps the two specialized cards.
  */
-export const ManagementContactsSection = ({ settings, t = {}, isUrdu = false }) => {
+export const ManagementContactsSection = ({
+  settings,
+  t = {},
+  isUrdu = false,
+  merged = false,
+}) => {
   const containerRef = useRef(null)
   const inView = useInView(containerRef, { once: true, amount: 0.06 })
   const shouldReduceMotion = useReducedMotion()
@@ -83,10 +90,80 @@ export const ManagementContactsSection = ({ settings, t = {}, isUrdu = false }) 
   const callLabel = t.btnCall || (isUrdu ? 'کال کریں' : 'Call')
   const whatsappLabel = t.btnChat || (isUrdu ? 'واٹس ایپ' : 'WhatsApp')
 
+  if (merged) {
+    const allContacts = [
+      ...managementContacts,
+      {
+        ...supportContact,
+        role:
+          supportContact.role ||
+          (isUrdu ? 'ڈیش بورڈ سپورٹ' : 'Dashboard Support'),
+      },
+    ]
+
+    return (
+      <div ref={containerRef}>
+        <Motion.section
+          aria-labelledby="merged-help-contacts-heading"
+          initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 18 }}
+          animate={
+            inView
+              ? { opacity: 1, y: 0 }
+              : shouldReduceMotion
+              ? { opacity: 0 }
+              : { opacity: 0, y: 18 }
+          }
+          transition={
+            shouldReduceMotion
+              ? { duration: 0.2 }
+              : { type: 'spring', stiffness: 210, damping: 24, delay: 0.05 }
+          }
+        >
+          <GlassCard glow="green" className="p-5 sm:p-6">
+            <div className="space-y-4">
+              <AnimatedSectionHeader
+                id="merged-help-contacts-heading"
+                title={
+                  isUrdu
+                    ? 'مدد کے لیے رابطہ کریں (کال یا واٹس ایپ)'
+                    : 'Need Help? Call or WhatsApp / مدد کے لیے رابطہ کریں'
+                }
+                pillLabel={directContactLabel}
+                underlineClass="from-emerald-500 via-teal-400 to-indigo-500"
+                inView={inView}
+                isUrdu={isUrdu}
+                shouldReduceMotion={shouldReduceMotion}
+                icon={
+                  <span className="size-10 rounded-xl bg-emerald-500/15 dark:bg-emerald-400/15 border border-emerald-500/30 dark:border-emerald-400/30 flex items-center justify-center text-emerald-700 dark:text-emerald-300 shrink-0 shadow-xs">
+                    <PhoneCall size={19} />
+                  </span>
+                }
+              />
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {allContacts.map((person, idx) => (
+                  <ContactCard
+                    key={person.id}
+                    contact={person}
+                    delay={0.08 + idx * 0.08}
+                    inView={inView}
+                    isUrdu={isUrdu}
+                    callLabel={callLabel}
+                    whatsappLabel={whatsappLabel}
+                  />
+                ))}
+              </div>
+            </div>
+          </GlassCard>
+        </Motion.section>
+      </div>
+    )
+  }
+
   return (
     <div ref={containerRef} className="space-y-6">
       {/* Card 1: Management Contacts */}
-      <motion.section
+      <Motion.section
         aria-labelledby="management-contacts-heading"
         initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 22 }}
         animate={
@@ -134,10 +211,10 @@ export const ManagementContactsSection = ({ settings, t = {}, isUrdu = false }) 
             </div>
           </div>
         </GlassCard>
-      </motion.section>
+      </Motion.section>
 
       {/* Card 2: Dashboard Related Queries (Distinct Floating Indigo Support Card) */}
-      <motion.section
+      <Motion.section
         aria-labelledby="dashboard-queries-heading"
         initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 24 }}
         animate={
@@ -169,7 +246,7 @@ export const ManagementContactsSection = ({ settings, t = {}, isUrdu = false }) 
                 isUrdu={isUrdu}
                 shouldReduceMotion={shouldReduceMotion}
                 icon={
-                  <motion.span
+                  <Motion.span
                     initial={shouldReduceMotion ? { scale: 1 } : { scale: 0.65, rotate: -14 }}
                     animate={
                       shouldReduceMotion
@@ -186,7 +263,7 @@ export const ManagementContactsSection = ({ settings, t = {}, isUrdu = false }) 
                     className="size-9 rounded-xl bg-indigo-500/14 dark:bg-indigo-400/18 border border-indigo-400/35 dark:border-indigo-300/30 flex items-center justify-center text-indigo-600 dark:text-indigo-300 shrink-0 shadow-[0_6px_16px_-6px_rgba(79,70,229,0.45)]"
                   >
                     <HelpCircle size={18} />
-                  </motion.span>
+                  </Motion.span>
                 }
               />
 
@@ -201,7 +278,7 @@ export const ManagementContactsSection = ({ settings, t = {}, isUrdu = false }) 
             </div>
           </GlassCard>
         </TiltCard>
-      </motion.section>
+      </Motion.section>
     </div>
   )
 }

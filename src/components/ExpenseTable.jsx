@@ -22,11 +22,12 @@ const ExpenseTable = ({
   onEdit,
   onDelete,
   isAdmin = false,
+  simplified = false,
 }) => {
   const { lang, t } = useLanguage()
   const isUrdu = lang === 'ur'
   const currency = settings.currency || 'PKR'
-  const displayCurrency = isUrdu ? 'روپے' : currency
+  const displayCurrency = isUrdu ? 'روپے' : simplified ? 'Rs.' : currency
   const fmt = (n) => pkrFormatter.format(Math.round(Math.abs(Number(n) || 0)))
 
   const sectionRef = useRef(null)
@@ -118,49 +119,57 @@ const ExpenseTable = ({
           <div className="min-w-0 space-y-1">
             <div className="flex items-center gap-2 flex-wrap">
               <h3 className="text-sm sm:text-base md:text-lg font-black text-slate-900 dark:text-slate-100 tracking-tight">
-                {t.tableTitle || 'Month-over-Month Expense Comparison'}
+                {simplified
+                  ? isUrdu
+                    ? 'اس ماہ کے تمام اخراجات'
+                    : 'Where Money Was Spent This Month'
+                  : t.tableTitle || 'Month-over-Month Expense Comparison'}
               </h3>
               <span className="text-[11px] font-black bg-indigo-500/12 text-indigo-700 dark:text-indigo-300 px-2.5 py-0.5 rounded-full border border-indigo-400/30 whitespace-nowrap">
-                {tableRows.length} {isUrdu ? 'اخراجات کی مدیں' : 'Line Items'}
+                {tableRows.length} {isUrdu ? 'مدیں' : 'Items'}
               </span>
             </div>
 
-            <div className="flex items-center gap-2 flex-wrap text-xs font-bold text-slate-500 dark:text-slate-400">
-              {hasPriorData ? (
-                <span>
-                  {isUrdu ? 'موازنہ:' : 'Comparing'}{' '}
-                  <strong className="text-slate-700 dark:text-slate-200">
-                    {translateMonth(curMonthShort, isUrdu ? 'ur' : 'en')}
-                  </strong>{' '}
-                  {isUrdu ? 'بمقابلہ' : 'vs.'}{' '}
-                  <strong className="text-slate-700 dark:text-slate-200">
-                    {translateMonth(priorMonthShort, isUrdu ? 'ur' : 'en')}
-                  </strong>
+            {!simplified && (
+              <div className="flex items-center gap-2 flex-wrap text-xs font-bold text-slate-500 dark:text-slate-400">
+                {hasPriorData ? (
+                  <span>
+                    {isUrdu ? 'موازنہ:' : 'Comparing'}{' '}
+                    <strong className="text-slate-700 dark:text-slate-200">
+                      {translateMonth(curMonthShort, isUrdu ? 'ur' : 'en')}
+                    </strong>{' '}
+                    {isUrdu ? 'بمقابلہ' : 'vs.'}{' '}
+                    <strong className="text-slate-700 dark:text-slate-200">
+                      {translateMonth(priorMonthShort, isUrdu ? 'ur' : 'en')}
+                    </strong>
+                  </span>
+                ) : (
+                  <span>
+                    {isUrdu ? 'ابتدائی دورانیہ برائے' : 'Baseline period for'}{' '}
+                    <strong>{translateMonth(curMonthShort, isUrdu ? 'ur' : 'en')}</strong>
+                  </span>
+                )}
+                <span className="hidden sm:inline text-slate-300 dark:text-slate-600">•</span>
+                <span className="hidden sm:inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                  <Receipt size={12} className="text-amber-500 shrink-0" />
+                  <span>
+                    {isUrdu ? 'رسید دیکھنے کے لیے قطار پر کلک کریں' : 'Click row to unfold 3D receipt'}
+                  </span>
                 </span>
-              ) : (
-                <span>
-                  {isUrdu ? 'ابتدائی دورانیہ برائے' : 'Baseline period for'}{' '}
-                  <strong>{translateMonth(curMonthShort, isUrdu ? 'ur' : 'en')}</strong>
-                </span>
-              )}
-              <span className="hidden sm:inline text-slate-300 dark:text-slate-600">•</span>
-              <span className="hidden sm:inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400 whitespace-nowrap">
-                <Receipt size={12} className="text-amber-500 shrink-0" />
-                <span>
-                  {isUrdu ? 'رسید دیکھنے کے لیے قطار پر کلک کریں' : 'Click row to unfold 3D receipt'}
-                </span>
-              </span>
-            </div>
+              </div>
+            )}
           </div>
 
-          <button
-            type="button"
-            onClick={handleReplay}
-            className="min-h-[44px] sm:min-h-[38px] px-3.5 py-1.5 rounded-2xl bg-white/75 hover:bg-white dark:bg-white/[0.08] dark:hover:bg-white/[0.14] border border-slate-200/80 dark:border-white/15 text-slate-700 dark:text-slate-200 text-xs font-extrabold flex items-center gap-1.5 shadow-xs transition-all active:scale-95 cursor-pointer self-start sm:self-auto shrink-0 whitespace-nowrap"
-          >
-            <RotateCcw size={14} className="text-indigo-600 dark:text-indigo-300" />
-            <span>{isUrdu ? 'دوبارہ دیکھیں' : 'Replay'}</span>
-          </button>
+          {!simplified && (
+            <button
+              type="button"
+              onClick={handleReplay}
+              className="min-h-[44px] sm:min-h-[38px] px-3.5 py-1.5 rounded-2xl bg-white/75 hover:bg-white dark:bg-white/[0.08] dark:hover:bg-white/[0.14] border border-slate-200/80 dark:border-white/15 text-slate-700 dark:text-slate-200 text-xs font-extrabold flex items-center gap-1.5 shadow-xs transition-all active:scale-95 cursor-pointer self-start sm:self-auto shrink-0 whitespace-nowrap"
+            >
+              <RotateCcw size={14} className="text-indigo-600 dark:text-indigo-300" />
+              <span>{isUrdu ? 'دوبارہ دیکھیں' : 'Replay'}</span>
+            </button>
+          )}
         </div>
 
         {/* ========================================================================= */}
@@ -192,6 +201,7 @@ const ExpenseTable = ({
                   priorMonthShort={priorMonthShort}
                   curMonthShort={curMonthShort}
                   isAdmin={isAdmin}
+                  simplified={simplified}
                   onEdit={onEdit}
                   onDelete={onDelete}
                   inView={inView}
@@ -211,40 +221,50 @@ const ExpenseTable = ({
               <tr>
                 <th className="px-3 lg:px-4 py-3 text-start">
                   <span className="block text-[11px] font-black tracking-wider whitespace-nowrap">
-                    {t.colItem || 'Line Item'}
+                    {t.colItem || 'Expense Item'}
                   </span>
                   <span className="block text-[10px] font-semibold text-slate-400 dark:text-slate-400 normal-case tracking-normal whitespace-nowrap">
-                    {isUrdu ? 'مد اور 3D رسید' : 'Category & receipt'}
-                  </span>
-                </th>
-                <th className="px-2 lg:px-3 py-3 text-end whitespace-nowrap">
-                  <span className="block text-[11px] font-black tracking-wider">
-                    {t.colPrevious || 'Previous Month'}
-                  </span>
-                  <span className="block text-[10px] font-bold text-slate-400 dark:text-slate-400 normal-case tracking-normal">
-                    {hasPriorData
-                      ? `(${translateMonth(priorMonthShort, isUrdu ? 'ur' : 'en')})`
+                    {simplified
+                      ? isUrdu
+                        ? 'تفصیل دیکھنے کے لیے کلک کریں'
+                        : 'Click any item for details'
                       : isUrdu
-                      ? '(بنیادی ماہ)'
-                      : '(Baseline)'}
+                      ? 'مد اور 3D رسید'
+                      : 'Category & receipt'}
                   </span>
                 </th>
-                <th className="px-2 lg:px-3 py-3 text-end whitespace-nowrap">
+                {!simplified && (
+                  <th className="px-2 lg:px-3 py-3 text-end whitespace-nowrap">
+                    <span className="block text-[11px] font-black tracking-wider">
+                      {t.colPrevious || 'Previous Month'}
+                    </span>
+                    <span className="block text-[10px] font-bold text-slate-400 dark:text-slate-400 normal-case tracking-normal">
+                      {hasPriorData
+                        ? `(${translateMonth(priorMonthShort, isUrdu ? 'ur' : 'en')})`
+                        : isUrdu
+                        ? '(بنیادی ماہ)'
+                        : '(Baseline)'}
+                    </span>
+                  </th>
+                )}
+                <th className="px-2 lg:px-4 py-3 text-end whitespace-nowrap">
                   <span className="block text-[11px] font-black tracking-wider text-indigo-700 dark:text-indigo-300">
-                    {t.colCurrent || 'Current Month'}
+                    {simplified ? (isUrdu ? 'رقم (روپے)' : 'Amount Spent') : t.colCurrent || 'Current Month'}
                   </span>
                   <span className="block text-[10px] font-bold text-indigo-500/85 dark:text-indigo-400 normal-case tracking-normal">
                     ({translateMonth(curMonthShort, isUrdu ? 'ur' : 'en')})
                   </span>
                 </th>
-                <th className="px-2.5 lg:px-4 py-3 text-end whitespace-nowrap">
-                  <span className="block text-[11px] font-black tracking-wider">
-                    {isUrdu ? `${t.colVariance || 'فرق'} / ${t.colStatus || 'حیثیت'}` : 'Variance & Status'}
-                  </span>
-                  <span className="block text-[10px] font-semibold text-slate-400 dark:text-slate-400 normal-case tracking-normal">
-                    {isUrdu ? 'ماہانہ تبدیلی' : 'MoM change'}
-                  </span>
-                </th>
+                {!simplified && (
+                  <th className="px-2.5 lg:px-4 py-3 text-end whitespace-nowrap">
+                    <span className="block text-[11px] font-black tracking-wider">
+                      {isUrdu ? `${t.colVariance || 'فرق'} / ${t.colStatus || 'حیثیت'}` : 'Variance & Status'}
+                    </span>
+                    <span className="block text-[10px] font-semibold text-slate-400 dark:text-slate-400 normal-case tracking-normal">
+                      {isUrdu ? 'ماہانہ تبدیلی' : 'MoM change'}
+                    </span>
+                  </th>
+                )}
                 {isAdmin && (
                   <th className="px-2.5 py-3 text-center whitespace-nowrap border-l border-slate-200/60 dark:border-slate-800">
                     <span className="block text-[11px] font-black tracking-wider">Actions</span>
@@ -259,7 +279,7 @@ const ExpenseTable = ({
               {tableRows.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={isAdmin ? 5 : 4}
+                    colSpan={simplified ? (isAdmin ? 3 : 2) : isAdmin ? 5 : 4}
                     className="px-6 py-8 text-center text-slate-400 font-bold text-sm"
                   >
                     {isUrdu
@@ -286,6 +306,7 @@ const ExpenseTable = ({
                       priorMonthShort={priorMonthShort}
                       curMonthShort={curMonthShort}
                       isAdmin={isAdmin}
+                      simplified={simplified}
                       onEdit={onEdit}
                       onDelete={onDelete}
                       inView={inView}
@@ -303,7 +324,7 @@ const ExpenseTable = ({
       <GlassCard glow="none" className="rounded-3xl overflow-hidden divide-y divide-slate-200/70 dark:divide-white/[0.08]">
         <div className="px-5 sm:px-6 py-4 flex justify-between items-center bg-white/50 dark:bg-white/[0.03] gap-3">
           <span className="text-xs sm:text-sm font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider">
-            {isUrdu ? 'کل ماہانہ اخراجات' : 'TOTAL MONTHLY EXPENSE'}
+            {isUrdu ? 'کل ماہانہ اخراجات' : 'TOTAL MONEY SPENT'}
           </span>
           <AnimatedNumber
             value={totals.totalExpense || 0}
@@ -315,70 +336,74 @@ const ExpenseTable = ({
           />
         </div>
 
-        <div className="px-5 sm:px-6 py-4 flex justify-between items-center gap-3">
-          <span className="text-xs sm:text-sm font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider">
-            {(totals.netCashFlow ?? totals.saving) >= 0
-              ? isUrdu
-                ? 'ماہانہ کیش فلو (سرپلس / بچت)'
-                : 'MONTHLY CASH FLOW (SURPLUS)'
-              : isUrdu
-              ? 'ماہانہ کیش فلو (خسارہ)'
-              : 'MONTHLY CASH FLOW (DEFICIT)'}
-          </span>
-          <AnimatedNumber
-            value={totals.netCashFlow ?? totals.saving ?? 0}
-            from={inView ? 0 : totals.netCashFlow ?? totals.saving ?? 0}
-            prefix={displayCurrency}
-            showPlus
-            duration={0.85}
-            triggerKey={replayKey}
-            className={`text-base sm:text-xl font-black ${
-              (totals.netCashFlow ?? totals.saving) >= 0
-                ? 'text-emerald-600 dark:text-emerald-400'
-                : 'text-rose-600 dark:text-rose-400'
-            }`}
-          />
-        </div>
+        {!simplified && (
+          <>
+            <div className="px-5 sm:px-6 py-4 flex justify-between items-center gap-3">
+              <span className="text-xs sm:text-sm font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider">
+                {(totals.netCashFlow ?? totals.saving) >= 0
+                  ? isUrdu
+                    ? 'ماہانہ کیش فلو (سرپلس / بچت)'
+                    : 'MONTHLY CASH FLOW (SURPLUS)'
+                  : isUrdu
+                  ? 'ماہانہ کیش فلو (خسارہ)'
+                  : 'MONTHLY CASH FLOW (DEFICIT)'}
+              </span>
+              <AnimatedNumber
+                value={totals.netCashFlow ?? totals.saving ?? 0}
+                from={inView ? 0 : totals.netCashFlow ?? totals.saving ?? 0}
+                prefix={displayCurrency}
+                showPlus
+                duration={0.85}
+                triggerKey={replayKey}
+                className={`text-base sm:text-xl font-black ${
+                  (totals.netCashFlow ?? totals.saving) >= 0
+                    ? 'text-emerald-600 dark:text-emerald-400'
+                    : 'text-rose-600 dark:text-rose-400'
+                }`}
+              />
+            </div>
 
-        {totals.record?.showCctvExpense && (
-          <div className="px-5 sm:px-6 py-4 flex justify-between items-center text-rose-600 dark:text-rose-400 bg-rose-500/8 gap-3">
-            <span className="text-xs sm:text-sm font-bold uppercase tracking-wider">
-              {isUrdu ? 'بڑے اثاثے (سی سی ٹی وی کیمرے)' : 'Capital Expenditure (CCTV)'}
-            </span>
-            <span
-              dir="ltr"
-              style={{ direction: 'ltr', unicodeBidi: 'isolate' }}
-              className="text-base sm:text-lg font-black font-numeric tabular-nums whitespace-nowrap"
-            >
-              - {displayCurrency} {fmt(totals.record.cctvExpense)}
-            </span>
-          </div>
+            {totals.record?.showCctvExpense && (
+              <div className="px-5 sm:px-6 py-4 flex justify-between items-center text-rose-600 dark:text-rose-400 bg-rose-500/8 gap-3">
+                <span className="text-xs sm:text-sm font-bold uppercase tracking-wider">
+                  {isUrdu ? 'بڑے اثاثے (سی سی ٹی وی کیمرے)' : 'Capital Expenditure (CCTV)'}
+                </span>
+                <span
+                  dir="ltr"
+                  style={{ direction: 'ltr', unicodeBidi: 'isolate' }}
+                  className="text-base sm:text-lg font-black font-numeric tabular-nums whitespace-nowrap"
+                >
+                  - {displayCurrency} {fmt(totals.record.cctvExpense)}
+                </span>
+              </div>
+            )}
+
+            <div className="px-5 sm:px-6 py-4 flex justify-between items-center bg-slate-900/95 dark:bg-black/85 text-white gap-3">
+              <span className="text-xs sm:text-sm font-bold uppercase tracking-wider">
+                {(totals.closingBalance ?? totals.totalSaving) >= 0
+                  ? isUrdu
+                    ? 'اختتامی بیلنس (محفوظ فنڈ)'
+                    : 'CLOSING BALANCE (ACCUMULATED SURPLUS)'
+                  : isUrdu
+                  ? 'اختتامی بیلنس (خسارہ / بقایا جات)'
+                  : 'CLOSING BALANCE (OVERDRAWN DEFICIT)'}
+              </span>
+              <AnimatedNumber
+                value={totals.closingBalance ?? totals.totalSaving ?? 0}
+                from={inView ? 0 : totals.closingBalance ?? totals.totalSaving ?? 0}
+                prefix={displayCurrency}
+                signBeforeNumber
+                duration={0.85}
+                triggerKey={replayKey}
+                className={`text-base sm:text-xl font-black ${
+                  (totals.closingBalance ?? totals.totalSaving) >= 0
+                    ? 'text-secondary-gold'
+                    : 'text-rose-400'
+                }`}
+              />
+            </div>
+          </>
         )}
-
-        <div className="px-5 sm:px-6 py-4 flex justify-between items-center bg-slate-900/95 dark:bg-black/85 text-white gap-3">
-          <span className="text-xs sm:text-sm font-bold uppercase tracking-wider">
-            {(totals.closingBalance ?? totals.totalSaving) >= 0
-              ? isUrdu
-                ? 'اختتامی بیلنس (محفوظ فنڈ)'
-                : 'CLOSING BALANCE (ACCUMULATED SURPLUS)'
-              : isUrdu
-              ? 'اختتامی بیلنس (خسارہ / بقایا جات)'
-              : 'CLOSING BALANCE (OVERDRAWN DEFICIT)'}
-          </span>
-          <AnimatedNumber
-            value={totals.closingBalance ?? totals.totalSaving ?? 0}
-            from={inView ? 0 : totals.closingBalance ?? totals.totalSaving ?? 0}
-            prefix={displayCurrency}
-            signBeforeNumber
-            duration={0.85}
-            triggerKey={replayKey}
-            className={`text-base sm:text-xl font-black ${
-              (totals.closingBalance ?? totals.totalSaving) >= 0
-                ? 'text-secondary-gold'
-                : 'text-rose-400'
-            }`}
-          />
-        </div>
       </GlassCard>
     </section>
   )
