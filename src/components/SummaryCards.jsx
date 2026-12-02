@@ -22,7 +22,7 @@ function CollectionGoalRing({ percent = 0, targetGoal = 300000, isUrdu = false }
 
   return (
     <div
-      className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-xl bg-orange-500/10 dark:bg-orange-950/40 border border-orange-500/25 shrink-0"
+      className="inline-flex items-center gap-1.5 px-2 py-1 rounded-xl bg-orange-500/10 dark:bg-orange-950/40 border border-orange-500/25 shrink-0 max-w-full"
       title={`${percent}% of PKR ${Number(targetGoal).toLocaleString('en-PK')} target collection`}
     >
       <div className="relative size-7 shrink-0 flex items-center justify-center">
@@ -54,7 +54,7 @@ function CollectionGoalRing({ percent = 0, targetGoal = 300000, isUrdu = false }
           {percent}%
         </span>
       </div>
-      <div className="flex flex-col text-left">
+      <div className="flex flex-col text-left whitespace-nowrap">
         <span className="text-[8px] font-bold uppercase tracking-wider text-orange-600 dark:text-orange-400 leading-tight">
           {isUrdu ? 'ہدف وصولی' : 'Goal Ring'}
         </span>
@@ -416,7 +416,7 @@ export const SummaryCards = ({
 
           <div 
             style={{ perspective: 1200 }}
-            className="relative w-full py-4 px-2 overflow-visible min-h-[380px] sm:min-h-[420px] flex items-center justify-center [touch-action:pan-y] border border-slate-200/60 dark:border-slate-800/80 rounded-3xl bg-[radial-gradient(#e2e8f0_1px,transparent_1px)] dark:bg-[radial-gradient(#334155_1px,transparent_1px)] [background-size:16px_16px]"
+            className="relative w-full py-4 px-2 overflow-visible min-h-[400px] sm:min-h-[430px] flex items-center justify-center [touch-action:pan-y] border border-slate-200/60 dark:border-slate-800/80 rounded-3xl bg-[radial-gradient(#e2e8f0_1px,transparent_1px)] dark:bg-[radial-gradient(#334155_1px,transparent_1px)] [background-size:16px_16px]"
           >
             {/* Isometric Angled Deck Container */}
             <Motion.div
@@ -426,7 +426,7 @@ export const SummaryCards = ({
                 rotateZ: -3,
                 rotateY: isRtl ? -8 : 8,
               }}
-              className="relative w-full max-w-sm sm:max-w-md mx-auto h-[260px]"
+              className="relative w-full max-w-sm sm:max-w-md mx-auto h-[280px]"
             >
               {/* Cards Stack */}
               {cards.map((card, idx) => {
@@ -498,11 +498,11 @@ export const SummaryCards = ({
                         </div>
 
                         {/* Amount with 3D Rolling Odometer & Collection Goal Ring */}
-                        <div className="my-2 flex items-center justify-between gap-2">
+                        <div className="my-2 flex flex-wrap items-center justify-between gap-2 min-w-0">
                           <RollingOdometer
                             value={card.value}
                             prefix={displayCurrency}
-                            className={`text-3xl font-extrabold tracking-tight ${card.valueColor}`}
+                            className={`text-2xl sm:text-3xl font-extrabold tracking-tight ${card.valueColor}`}
                           />
                           {card.id === 'collection' && (
                             <CollectionGoalRing
@@ -514,7 +514,7 @@ export const SummaryCards = ({
                         </div>
 
                         {/* Footer with Active Badge & Bouncing Ball */}
-                        <div className="mt-3 flex items-center justify-between pt-2 border-t border-slate-200/60 dark:border-slate-700/60 relative">
+                        <div className="mt-7 flex items-center justify-between pt-3 border-t border-slate-200/60 dark:border-slate-700/60 relative">
                           <span className={`text-xs font-semibold flex items-center gap-1 ${card.noteColor}`}>
                             <span className="material-symbols-outlined text-xs">{card.noteIcon}</span>
                             <span>{card.note}</span>
@@ -626,11 +626,11 @@ export const SummaryCards = ({
         </div>
       ) : (
         /* ================= 100% CRISP 2D CLASSIC GRID ================= */
-        <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
           {cards.map((card) => (
             <div
               key={card.id}
-              className={`p-5 rounded-2xl shadow-xs hover:shadow-md transition-all duration-200 flex flex-col justify-between ${card.cardClass}`}
+              className={`p-4 xl:p-5 rounded-2xl shadow-xs hover:shadow-md transition-all duration-200 flex flex-col justify-between min-w-0 overflow-hidden ${card.cardClass}`}
               style={{
                 transform: 'none',
                 WebkitFontSmoothing: 'antialiased',
@@ -638,20 +638,20 @@ export const SummaryCards = ({
                 textRendering: 'optimizeLegibility',
               }}
             >
-              <div className="flex items-center justify-between mb-3">
+              <div className="flex items-center justify-between gap-2 mb-3">
                 <span className="text-slate-600 dark:text-slate-300 text-sm font-medium leading-tight whitespace-pre-line">
                   {card.label}
                 </span>
-                <span className={`material-symbols-outlined text-xl ${card.iconColor}`}>
+                <span className={`material-symbols-outlined text-xl shrink-0 ${card.iconColor}`}>
                   {card.icon}
                 </span>
               </div>
 
-              <div className="my-1 flex items-center justify-between gap-2">
+              <div className="my-1 flex flex-wrap items-center justify-between gap-2 min-w-0">
                 <RollingOdometer
                   value={card.value}
                   prefix={displayCurrency}
-                  className={`text-2xl font-bold tracking-tight select-all ${card.valueColor}`}
+                  className={`text-xl xl:text-[22px] 2xl:text-2xl font-bold tracking-tight select-all ${card.valueColor}`}
                 />
                 {card.id === 'collection' && (
                   <CollectionGoalRing
@@ -663,7 +663,7 @@ export const SummaryCards = ({
               </div>
 
               <div className={`mt-2 text-xs font-semibold flex items-center gap-1 ${card.noteColor}`}>
-                <span className="material-symbols-outlined text-xs">{card.noteIcon}</span>
+                <span className="material-symbols-outlined text-xs shrink-0">{card.noteIcon}</span>
                 <span>{card.note}</span>
               </div>
             </div>
