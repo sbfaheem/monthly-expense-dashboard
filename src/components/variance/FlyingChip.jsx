@@ -115,7 +115,7 @@ export const FlyingChip = ({
       transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
       whileTap={shouldReduceMotion ? {} : { scale: 0.97 }}
       style={{ willChange: 'transform, opacity' }}
-      className={`relative w-full min-h-[44px] px-2.5 sm:px-3 py-2 rounded-2xl border backdrop-blur-md transition-shadow duration-200 flex flex-col sm:flex-row sm:items-center justify-between gap-1 sm:gap-2 text-start cursor-pointer ${getToneClass()}`}
+      className={`relative w-full min-h-[48px] sm:min-h-[44px] px-3.5 sm:px-3 py-2.5 sm:py-2 rounded-2xl border backdrop-blur-md transition-shadow duration-200 flex flex-row items-center justify-between gap-2.5 sm:gap-2 text-start cursor-pointer ${getToneClass()}`}
     >
       {/* Dissolving glass particle shards for -100.0% Shifted/Removed items when active */}
       {isEliminated && state === 'active' && !shouldReduceMotion && (
@@ -138,9 +138,9 @@ export const FlyingChip = ({
       )}
 
       {/* Left: Icon + Name + Optional Tag */}
-      <div className="min-w-0 flex items-center gap-2">
+      <div className="min-w-0 flex items-center gap-2.5 sm:gap-2 flex-1">
         <span
-          className={`size-6 rounded-lg flex items-center justify-center shrink-0 ${
+          className={`size-7 sm:size-6 rounded-lg flex items-center justify-center shrink-0 ${
             isIncrease
               ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
               : isOther
@@ -151,28 +151,28 @@ export const FlyingChip = ({
           }`}
         >
           {isIncrease ? (
-            <TrendingUp size={13} />
+            <TrendingUp size={14} />
           ) : isOther ? (
-            <Layers size={13} />
+            <Layers size={14} />
           ) : isEliminated ? (
             step.statusTag === 'Shifted' ? (
-              <Repeat size={13} />
+              <Repeat size={14} />
             ) : (
-              <Ban size={13} />
+              <Ban size={14} />
             )
           ) : (
-            <TrendingDown size={13} />
+            <TrendingDown size={14} />
           )}
         </span>
 
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5 flex-wrap">
-            <span className="text-[11px] sm:text-xs font-extrabold leading-tight line-clamp-2 sm:truncate sm:max-w-[200px]">
+            <span className="text-[13px] sm:text-xs font-extrabold leading-snug line-clamp-2 sm:truncate sm:max-w-[200px]">
               {displayLabel}
             </span>
 
             {isEliminated && (
-              <span className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded-full bg-amber-200/80 dark:bg-amber-900/60 text-amber-900 dark:text-amber-100 whitespace-nowrap">
+              <span className="text-[10px] sm:text-[9px] font-black uppercase px-2 sm:px-1.5 py-0.5 rounded-full bg-amber-200/80 dark:bg-amber-900/60 text-amber-900 dark:text-amber-100 whitespace-nowrap">
                 {step.statusTag === 'Shifted'
                   ? isUrdu
                     ? 'منتقل'
@@ -185,7 +185,7 @@ export const FlyingChip = ({
           </div>
 
           {step.movedToCategory && (
-            <span className="text-[10px] font-semibold opacity-80 block truncate">
+            <span className="text-[11px] sm:text-[10px] font-semibold opacity-85 block leading-snug sm:truncate mt-0.5">
               {isUrdu
                 ? `→ ${translateCategory(step.movedToCategory, 'ur')}`
                 : `→ moved to ${step.movedToCategory}`}
@@ -194,11 +194,11 @@ export const FlyingChip = ({
         </div>
       </div>
 
-      {/* Right / Bottom Mobile: Signed Amount */}
+      {/* Right: Signed Amount */}
       <div
         dir="ltr"
         style={{ direction: 'ltr', unicodeBidi: 'isolate' }}
-        className="text-[11px] sm:text-xs font-black font-numeric tabular-nums whitespace-nowrap shrink-0 self-end sm:self-auto"
+        className="text-[13px] sm:text-xs font-black font-numeric tabular-nums whitespace-nowrap shrink-0 self-center"
       >
         <span className="inline-flex items-center gap-0.5">
           <span>{amountPrefix}</span>

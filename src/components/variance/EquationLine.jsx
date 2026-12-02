@@ -99,50 +99,127 @@ export const EquationLine = ({
     return 'bg-white/75 dark:bg-white/[0.06] border-slate-200/80 dark:border-white/12 text-slate-800 dark:text-slate-200 hover:bg-white dark:hover:bg-white/[0.12]'
   }
 
-  return (
-    <div
-      dir="ltr"
-      style={{ direction: 'ltr', unicodeBidi: 'isolate' }}
-      className="pt-3 border-t border-slate-900/[0.06] dark:border-white/[0.08] flex flex-wrap items-center justify-center sm:justify-start gap-1.5 sm:gap-2"
-    >
-      {terms.map((term, idx) => (
-        <React.Fragment key={`${term.phase}-${idx}`}>
-          {term.operator && (
-            <span
-              className={`inline-flex items-center justify-center size-6 rounded-full text-xs font-black font-numeric shrink-0 ${
-                term.operator === '+'
-                  ? 'bg-rose-500/15 text-rose-800 dark:text-rose-300'
-                  : term.operator === '−'
-                  ? 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300'
-                  : 'bg-indigo-500/15 text-indigo-800 dark:text-indigo-200'
-              }`}
-            >
-              {term.operator}
-            </span>
-          )}
+  const operandTerms = terms.slice(0, -1)
+  const settledTerm = terms[terms.length - 1]
 
+  return (
+    <>
+      {/* Mobile (< sm): Structured 2-Column Ledger Equation Grid + Full-Width Result */}
+      <div
+        dir="ltr"
+        style={{ direction: 'ltr', unicodeBidi: 'isolate' }}
+        className="grid grid-cols-2 sm:hidden gap-2 pt-3 border-t border-slate-900/[0.06] dark:border-white/[0.08]"
+      >
+        {operandTerms.map((term, idx) => (
           <motion.button
+            key={`mob-${term.phase}-${idx}`}
             type="button"
             onClick={() => onSelectPhase && onSelectPhase(term.phase)}
-            whileTap={shouldReduceMotion ? {} : { scale: 0.96 }}
-            className={`min-h-[44px] sm:min-h-[40px] px-2.5 py-1 rounded-xl border transition-all duration-200 text-start cursor-pointer flex flex-col justify-center ${getTermClass(
+            whileTap={shouldReduceMotion ? {} : { scale: 0.97 }}
+            className={`min-h-[54px] px-3 py-2 rounded-xl border transition-all duration-200 text-start cursor-pointer flex items-center justify-between gap-2 ${getTermClass(
               term.phase,
               term.tone
             )}`}
           >
-            <span
-              dir={isUrdu ? 'rtl' : 'ltr'}
-              className="text-[9px] font-bold uppercase tracking-wider opacity-75 leading-none whitespace-nowrap"
-            >
-              {term.label}
-            </span>
-            <span className="text-xs sm:text-sm font-black font-numeric tabular-nums leading-tight mt-0.5 whitespace-nowrap">
-              {term.absText}
+            <div className="min-w-0 flex-1">
+              <span
+                dir={isUrdu ? 'rtl' : 'ltr'}
+                className="text-[10px] font-extrabold uppercase tracking-wider opacity-75 leading-tight block truncate"
+              >
+                {term.label}
+              </span>
+              <span className="text-sm font-black font-numeric tabular-nums leading-tight mt-0.5 block whitespace-nowrap">
+                {term.absText}
+              </span>
+            </div>
+
+            {term.operator && (
+              <span
+                className={`inline-flex items-center justify-center size-6 rounded-full text-xs font-black font-numeric shrink-0 ${
+                  term.operator === '+'
+                    ? 'bg-rose-500/15 text-rose-800 dark:text-rose-300'
+                    : 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300'
+                }`}
+              >
+                {term.operator}
+              </span>
+            )}
+          </motion.button>
+        ))}
+
+        {settledTerm && (
+          <motion.button
+            type="button"
+            onClick={() => onSelectPhase && onSelectPhase(settledTerm.phase)}
+            whileTap={shouldReduceMotion ? {} : { scale: 0.98 }}
+            className={`col-span-2 min-h-[52px] px-3.5 py-2.5 rounded-xl border transition-all duration-200 text-start cursor-pointer flex items-center justify-between gap-3 ${getTermClass(
+              settledTerm.phase,
+              settledTerm.tone
+            )}`}
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="inline-flex items-center justify-center size-6 rounded-full text-xs font-black font-numeric shrink-0 bg-indigo-500/15 text-indigo-800 dark:text-indigo-200">
+                {settledTerm.operator || '='}
+              </span>
+              <span
+                dir={isUrdu ? 'rtl' : 'ltr'}
+                className="text-xs font-black uppercase tracking-wider opacity-85 whitespace-nowrap"
+              >
+                {settledTerm.label}
+              </span>
+            </div>
+            <span className="text-base font-black font-numeric tabular-nums leading-none whitespace-nowrap">
+              {settledTerm.absText}
             </span>
           </motion.button>
-        </React.Fragment>
-      ))}
-    </div>
+        )}
+      </div>
+
+      {/* Tablet/Desktop (sm+): Horizontal Inline Arithmetic Strip */}
+      <div
+        dir="ltr"
+        style={{ direction: 'ltr', unicodeBidi: 'isolate' }}
+        className="hidden sm:flex sm:flex-wrap items-center justify-start gap-2 pt-3 border-t border-slate-900/[0.06] dark:border-white/[0.08]"
+      >
+        {terms.map((term, idx) => (
+          <React.Fragment key={`${term.phase}-${idx}`}>
+            {term.operator && (
+              <span
+                className={`inline-flex items-center justify-center size-6 rounded-full text-xs font-black font-numeric shrink-0 ${
+                  term.operator === '+'
+                    ? 'bg-rose-500/15 text-rose-800 dark:text-rose-300'
+                    : term.operator === '−'
+                    ? 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300'
+                    : 'bg-indigo-500/15 text-indigo-800 dark:text-indigo-200'
+                }`}
+              >
+                {term.operator}
+              </span>
+            )}
+
+            <motion.button
+              type="button"
+              onClick={() => onSelectPhase && onSelectPhase(term.phase)}
+              whileTap={shouldReduceMotion ? {} : { scale: 0.96 }}
+              className={`min-h-[40px] px-2.5 py-1 rounded-xl border transition-all duration-200 text-start cursor-pointer flex flex-col justify-center ${getTermClass(
+                term.phase,
+                term.tone
+              )}`}
+            >
+              <span
+                dir={isUrdu ? 'rtl' : 'ltr'}
+                className="text-[9px] font-bold uppercase tracking-wider opacity-75 leading-none whitespace-nowrap"
+              >
+                {term.label}
+              </span>
+              <span className="text-xs sm:text-sm font-black font-numeric tabular-nums leading-tight mt-0.5 whitespace-nowrap">
+                {term.absText}
+              </span>
+            </motion.button>
+          </React.Fragment>
+        ))}
+      </div>
+    </>
   )
 }
 

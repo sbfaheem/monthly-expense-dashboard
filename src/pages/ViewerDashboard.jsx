@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef } from 'react'
+import { useState, useEffect, useMemo, useRef, lazy, Suspense } from 'react'
 import { loadData, calculateTotals, getLastDataMonth, logVisitor, resolveGroupName, submitFeedback, addWhatsAppContact } from '../utils/storage'
 import Header from '../components/Header'
 import MonthComparison3D from '../components/MonthComparison3D'
@@ -9,13 +9,19 @@ import Charts from '../components/Charts'
 import WaterSupplyTracker from '../components/WaterSupplyTracker'
 import MonthlyVarianceBanner from '../components/MonthlyVarianceBanner'
 import DynamicAlertBanner from '../components/DynamicAlertBanner'
-import WhatsAppSnapshotModal from '../components/WhatsAppSnapshotModal'
-import BankDetailsModal from '../components/BankDetailsModal'
-import ExitIntentFeedbackModal from '../components/ExitIntentFeedbackModal'
-import MonthlyPaymentReminderModal from '../components/MonthlyPaymentReminderModal'
 import AdminReconciliationTable from '../components/AdminReconciliationTable'
 import ScopeGovernanceSection from '../components/governance/ScopeGovernanceSection'
 import ManagementContactsSection from '../components/contacts/ManagementContactsSection'
+import SidebarNav from '../components/SidebarNav'
+import ThemeToggle from '../components/ThemeToggle'
+import AmbientOrbsBackground from '../components/AmbientOrbsBackground'
+
+// Lazy-Loaded Heavy Modals for Performance Optimization
+const WhatsAppSnapshotModal = lazy(() => import('../components/WhatsAppSnapshotModal'))
+const BankDetailsModal = lazy(() => import('../components/BankDetailsModal'))
+const ExitIntentFeedbackModal = lazy(() => import('../components/ExitIntentFeedbackModal'))
+const MonthlyPaymentReminderModal = lazy(() => import('../components/MonthlyPaymentReminderModal'))
+const CommandFinderModal = lazy(() => import('../components/CommandFinderModal'))
 import { FEATURE_FLAGS } from '../config/features'
 import { LanguageSwitcher } from '../components/LanguageSwitcher'
 import { useLanguage } from '../context/LanguageContext'
@@ -139,6 +145,32 @@ export default function ViewerDashboard() {
   const [showWhatsAppSnapshotModal, setShowWhatsAppSnapshotModal] = useState(false)
   const [showBankDetailsModal, setShowBankDetailsModal] = useState(false)
   const [showPaymentReminderModal, setShowPaymentReminderModal] = useState(false)
+  const [showCommandFinder, setShowCommandFinder] = useState(false)
+  const [activeSection, setActiveSection] = useState('overview')
+
+  // Listen for Cmd+K trigger event
+  useEffect(() => {
+    const handleOpenFinder = () => setShowCommandFinder(true)
+    window.addEventListener('open_command_finder', handleOpenFinder)
+    return () => window.removeEventListener('open_command_finder', handleOpenFinder)
+  }, [])
+
+  // Auto-track active section on scroll
+  useEffect(() => {
+    const sectionIds = ['overview', 'water-supply', 'comparison-charts', 'expense-table', 'admin-ledger', 'feedback']
+    const handleScroll = () => {
+      const scrollPos = window.scrollY + 140
+      for (let i = sectionIds.length - 1; i >= 0; i--) {
+        const el = document.getElementById(sectionIds[i])
+        if (el && el.offsetTop <= scrollPos) {
+          setActiveSection(sectionIds[i])
+          break
+        }
+      }
+    }
+    window.addEventListener('scroll', handleScroll, { passive: true })
+    return () => window.removeEventListener('scroll', handleScroll)
+  }, [])
 
   useEffect(() => {
     loadData().then(freshData => {
@@ -207,7 +239,7 @@ export default function ViewerDashboard() {
           if (parsed && (parsed.name || parsed.phone)) {
             matched = parsed
           }
-        } catch (e) {
+        } catch {
           // ignore parsing error
         }
       }
@@ -603,10 +635,13 @@ export default function ViewerDashboard() {
   }
 
   return (
-    <div className="relative flex min-h-screen w-full flex-col overflow-x-clip">
+    <div className="relative flex min-h-screen w-full flex-col overflow-x-clip bg-[#f8fafc] dark:bg-[#060913] text-slate-900 dark:text-slate-100 transition-colors duration-300">
+      {/* Ambient Blurred Orbs Drifting in Background (GSAP Animated) */}
+      <AmbientOrbsBackground />
+
       {/* Top Navigation Bar */}
-      <header className="sticky top-0 z-50 w-full border-b border-primary/10 bg-white/95 dark:bg-background-dark/95 backdrop-blur-md">
-        {/* Row 1: Brand & Status (Left) | Language Switcher & Admin Toggle & Desktop Actions (Right) */}
+      <header className="sticky top-0 z-50 w-full border-b border-primary/10 dark:border-white/10 bg-white/85 dark:bg-[#060913]/85 backdrop-blur-xl">
+        {/* Row 1: Brand & Status (Left) | Search, Language, Theme & Desktop Actions (Right) */}
         <div className="flex items-center justify-between gap-3 px-3 sm:px-6 lg:px-10 py-2.5 sm:py-3.5 w-full">
           <div className="flex items-center gap-2.5 sm:gap-3 text-primary flex-shrink-0 min-w-0">
             <div className="size-8 bg-primary text-white rounded-lg flex items-center justify-center flex-shrink-0 shadow-xs">
@@ -622,8 +657,35 @@ export default function ViewerDashboard() {
             </div>
           </div>
           
-          <div className="flex items-center gap-1.5 sm:gap-3 flex-shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 flex-shrink-0">
+            {/* Search ⌘K Spotlight Trigger Button (Desktop & Mobile) */}
+            <button
+              type="button"
+              onClick={() => setShowCommandFinder(true)}
+              className="hidden sm:inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-slate-200/80 dark:border-slate-700/80 bg-white/80 dark:bg-slate-800/80 backdrop-blur shadow-xs text-xs font-bold text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white transition-all cursor-pointer"
+              title={isUrdu ? 'تلاش کریں (Cmd+K)' : 'Quick Finder (Cmd+K)'}
+            >
+              <Search size={14} className="text-slate-400" />
+              <span>{isUrdu ? 'تلاش کریں...' : 'Search...'}</span>
+              <kbd className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-700 text-[10px] font-mono text-slate-400 border border-slate-200/70 dark:border-slate-600">
+                ⌘K
+              </kbd>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowCommandFinder(true)}
+              className="sm:hidden flex items-center justify-center size-8 rounded-full border border-slate-200/80 dark:border-slate-700/80 bg-white/80 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 cursor-pointer"
+              aria-label="Open Search Spotlight"
+            >
+              <Search size={15} />
+            </button>
+
+            {/* Language Switcher */}
             <LanguageSwitcher />
+
+            {/* Frosted Sun / Moon Theme Toggle */}
+            <ThemeToggle />
 
             {/* Quick Super Admin Mode Switcher */}
             <button
@@ -640,8 +702,8 @@ export default function ViewerDashboard() {
               <span>{isAdmin ? (isUrdu ? 'ایڈمن موڈ آن' : 'Admin Active') : (isUrdu ? 'ایڈمن موڈ' : 'Admin Mode')}</span>
             </button>
 
-            {/* Desktop Action Buttons (Visible on lg and larger screens) */}
-            <div className="hidden lg:flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
+            {/* Desktop Action Buttons (Visible on 2xl and larger screens) */}
+            <div className="hidden 2xl:flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
               {/* Monthly Payment Due Reminder Notification Button (Desktop) */}
               <button
                 type="button"
@@ -690,8 +752,8 @@ export default function ViewerDashboard() {
           </div>
         </div>
 
-        {/* Row 2: Mobile Action Buttons Bar (Underneath Language Switcher & Brand on Mobile) */}
-        <div className="lg:hidden border-t border-slate-200/80 dark:border-slate-800/80 bg-slate-50/90 dark:bg-slate-900/90 px-3 py-2">
+        {/* Row 2: Action Buttons Bar (Visible below 2xl so 1280px and 1440px desktop layouts never clip or push buttons offscreen) */}
+        <div className="2xl:hidden border-t border-slate-200/80 dark:border-slate-800/80 bg-slate-50/90 dark:bg-slate-900/90 px-3 py-2">
           <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5">
             {/* Payment Due Reminder Notification Button (Mobile) */}
             <button
@@ -741,393 +803,417 @@ export default function ViewerDashboard() {
         </div>
       </header>
 
-      <main className="flex-1 max-w-7xl mx-auto w-full p-4 lg:p-8 space-y-8">
-        {/* Resident Identity & WhatsApp Group Welcome Banner */}
-        {resident ? (
-          <div className="bg-emerald-50/90 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 rounded-2xl p-4 sm:px-6 sm:py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
-            <div className="flex items-center gap-3.5">
-              <div className="size-11 rounded-2xl bg-emerald-600 text-white flex items-center justify-center font-bold text-sm shadow-md shadow-emerald-600/20 flex-shrink-0">
-                <UserCheck size={22} />
-              </div>
-              <div>
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-slate-100">
-                    {isUrdu ? `خوش آمدید، ${resident.name}!` : `Welcome, ${resident.name}!`}
-                  </span>
-                  <span className={`text-[11px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full border ${
-                    (resident.group || detectedGroup || '').includes('7D')
-                      ? 'bg-blue-100 text-blue-800 border-blue-200 dark:bg-blue-900/60 dark:text-blue-200 dark:border-blue-800'
-                      : (resident.group || detectedGroup || '').includes('Hanzalla')
-                      ? 'bg-emerald-100 text-emerald-800 border-emerald-200 dark:bg-emerald-900/60 dark:text-emerald-200 dark:border-emerald-800'
-                      : 'bg-purple-100 text-purple-800 border-purple-200 dark:bg-purple-900/60 dark:text-purple-200 dark:border-purple-800'
-                  }`}>
-                    {resident.group || detectedGroup || (isUrdu ? 'کمیونٹی رہائشی' : 'Community Resident')}
-                  </span>
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300">
-                    {isUrdu ? 'مصدقہ رہائشی' : 'Verified Resident'}
-                  </span>
-                </div>
-                <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
-                  {isUrdu ? 'کمیونٹی شناخت:' : 'Community Identity:'} <strong className="text-slate-800 dark:text-slate-200">{resident.group || detectedGroup || (isUrdu ? 'کمیونٹی رہائشی' : 'Community Resident')}</strong>
-                  {(resident.houseAddress || resident.houseNo) ? ` • ${isUrdu ? 'پتہ:' : 'Address:'} ${resident.houseAddress || resident.houseNo}` : ''} {resident.phone ? `• ${isUrdu ? 'رابطہ:' : 'Contact:'} ${resident.phone}` : ''}
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center gap-3 self-end sm:self-auto flex-wrap">
-              <button
-                onClick={() => setShowCheckInModal(true)}
-                className="text-xs font-bold text-emerald-800 dark:text-emerald-300 hover:text-emerald-950 hover:underline cursor-pointer"
-              >
-                {isUrdu ? 'پروفائل تبدیل کریں' : 'Switch Profile'}
-              </button>
-              <span className="text-emerald-300 dark:text-emerald-700 hidden sm:inline">•</span>
-              <button
-                onClick={handleClearIdentity}
-                className="text-xs text-slate-500 hover:text-red-600 cursor-pointer"
-                title="Forget saved profile on this device"
-              >
-                {isUrdu ? 'لاگ آؤٹ' : 'Logout'}
-              </button>
-            </div>
-          </div>
-        ) : detectedGroup ? (
-          <div className="bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-slate-800 dark:to-slate-800/80 border border-blue-200/80 dark:border-slate-700 rounded-2xl p-4 sm:px-6 sm:py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
-            <div className="flex items-center gap-3.5">
-              <div className="size-11 rounded-2xl bg-primary text-white flex items-center justify-center font-bold text-sm shadow-md shadow-primary/20 flex-shrink-0">
-                <MessageSquare size={22} />
-              </div>
-              <div>
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-sm sm:text-base font-extrabold text-slate-800 dark:text-slate-100">
-                    {isUrdu ? 'خوش آمدید! واٹس ایپ گروپ سے تشریف لائے ہیں:' : 'Welcome! Visiting from WhatsApp Group:'}
-                  </span>
-                  <span className="text-xs font-black px-2.5 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
-                    {detectedGroup}
-                  </span>
-                </div>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                  {isUrdu ? 'اپنا نام اور گھر کا پتہ اس ڈیوائس سے لنک کرنے کے لیے "شناخت درج کریں" پر کلک کریں۔' : 'Tap "Identify Yourself" to link your Name & House Address to this device.'}
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center gap-2 self-start sm:self-auto">
-              <button
-                onClick={() => setShowCheckInModal(true)}
-                className="bg-primary hover:bg-primary-hover text-white text-xs font-extrabold px-4 py-2.5 rounded-xl transition-all shadow-sm flex items-center justify-center gap-2 active:scale-98 cursor-pointer"
-              >
-                <UserCheck size={15} /> {isUrdu ? 'شناخت درج کریں' : 'Identify Yourself'}
-              </button>
-            </div>
-          </div>
-        ) : (
-          <div className="bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-slate-800 dark:to-slate-800/80 border border-blue-200/80 dark:border-slate-700 rounded-2xl p-4 sm:px-6 sm:py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
-            <div className="flex items-center gap-3.5">
-              <div className="size-11 rounded-2xl bg-primary text-white flex items-center justify-center font-bold text-sm shadow-md shadow-primary/20 flex-shrink-0">
-                <User size={22} />
-              </div>
-              <div>
-                <p className="text-sm font-extrabold text-slate-800 dark:text-slate-100">
-                  {isUrdu ? 'کمیونٹی اخراجات پورٹل میں خوش آمدید' : 'Welcome to the Community Expense Portal'}
-                </p>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  {isUrdu ? 'واٹس ایپ گروپ ممبر ہونا ضروری نہیں۔ ماہانہ مالیاتی اکاؤنٹس، پانی کا شیڈول اور کمیونٹی ریکارڈ دیکھیں۔' : 'No WhatsApp group membership required! Browse monthly financial accounts, check water schedule, and community records.'}
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center gap-2 self-start sm:self-auto">
-              <button
-                onClick={() => setShowCheckInModal(true)}
-                className="bg-primary hover:bg-primary-hover text-white text-xs font-extrabold px-4 py-2.5 rounded-xl transition-all shadow-sm flex items-center justify-center gap-2 active:scale-98 cursor-pointer"
-              >
-                <UserCheck size={15} /> {isUrdu ? 'شناخت درج کریں' : 'Identify Yourself'}
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* Header Section with Month Selector */}
-        <Header
-          selectedMonth={selectedMonth}
-          selectedYear={selectedYear}
-          onMonthChange={handleMonthChange}
-          onYearChange={handleYearChange}
+      {/* Main Layout Container with Desktop Sidebar Navigation */}
+      <div className="flex-1 max-w-7xl mx-auto w-full p-3 sm:p-6 lg:p-8 flex gap-6 lg:gap-8 items-start">
+        {/* Sidebar Navigation Rail (Desktop) & Floating Pill (Mobile) */}
+        <SidebarNav
+          activeSection={activeSection}
+          onSelectSection={setActiveSection}
+          onOpenBankDetails={() => setShowBankDetailsModal(true)}
           isAdmin={isAdmin}
         />
 
-        {/* ================= SUPER ADMIN RECONCILIATION ENGINE ================= */}
-        {isAdmin && (
-          <section className="bg-slate-50/80 dark:bg-slate-900/60 p-4 sm:p-6 rounded-3xl border-2 border-amber-500/40 shadow-lg">
-            <div className="flex items-center justify-between mb-2">
-              <div className="flex items-center gap-2">
-                <span className="size-2 rounded-full bg-amber-500 animate-pulse" />
-                <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-slate-100">
-                  {isUrdu ? 'سپر ایڈمن وصولی و مصدقہ فنڈز جائزہ' : 'Super Admin Payment Reconciliation & Resident Ledger'}
-                </h3>
+        <main className="flex-1 min-w-0 w-full space-y-8">
+          {/* Section: Overview & Key Financial Indicators */}
+          <section id="overview" className="space-y-6">
+            {/* Resident Identity & WhatsApp Group Welcome Banner */}
+            {resident ? (
+              <div className="bg-emerald-50/90 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 rounded-2xl p-4 sm:px-6 sm:py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
+                <div className="flex items-center gap-3.5">
+                  <div className="size-11 rounded-2xl bg-emerald-600 text-white flex items-center justify-center font-bold text-sm shadow-md shadow-emerald-600/20 flex-shrink-0">
+                    <UserCheck size={22} />
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-slate-100">
+                        {isUrdu ? `خوش آمدید، ${resident.name}!` : `Welcome, ${resident.name}!`}
+                      </span>
+                      <span className={`text-[11px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full border ${
+                        (resident.group || detectedGroup || '').includes('7D')
+                          ? 'bg-blue-100 text-blue-800 border-blue-200 dark:bg-blue-900/60 dark:text-blue-200 dark:border-blue-800'
+                          : (resident.group || detectedGroup || '').includes('Hanzalla')
+                          ? 'bg-emerald-100 text-emerald-800 border-emerald-200 dark:bg-emerald-900/60 dark:text-emerald-200 dark:border-emerald-800'
+                          : 'bg-purple-100 text-purple-800 border-purple-200 dark:bg-purple-900/60 dark:text-purple-200 dark:border-purple-800'
+                      }`}>
+                        {resident.group || detectedGroup || (isUrdu ? 'کمیونٹی رہائشی' : 'Community Resident')}
+                      </span>
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300">
+                        {isUrdu ? 'مصدقہ رہائشی' : 'Verified Resident'}
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
+                      {isUrdu ? 'کمیونٹی شناخت:' : 'Community Identity:'} <strong className="text-slate-800 dark:text-slate-200">{resident.group || detectedGroup || (isUrdu ? 'کمیونٹی رہائشی' : 'Community Resident')}</strong>
+                      {(resident.houseAddress || resident.houseNo) ? ` • ${isUrdu ? 'پتہ:' : 'Address:'} ${resident.houseAddress || resident.houseNo}` : ''} {resident.phone ? `• ${isUrdu ? 'رابطہ:' : 'Contact:'} ${resident.phone}` : ''}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-3 self-end sm:self-auto flex-wrap">
+                  <button
+                    onClick={() => setShowCheckInModal(true)}
+                    className="text-xs font-bold text-emerald-800 dark:text-emerald-300 hover:text-emerald-950 hover:underline cursor-pointer"
+                  >
+                    {isUrdu ? 'پروفائل تبدیل کریں' : 'Switch Profile'}
+                  </button>
+                  <span className="text-emerald-300 dark:text-emerald-700 hidden sm:inline">•</span>
+                  <button
+                    onClick={handleClearIdentity}
+                    className="text-xs text-slate-500 hover:text-red-600 cursor-pointer"
+                    title="Forget saved profile on this device"
+                  >
+                    {isUrdu ? 'لاگ آؤٹ' : 'Logout'}
+                  </button>
+                </div>
               </div>
-              <span className="text-xs font-bold text-amber-700 dark:text-amber-300 bg-amber-100 dark:bg-amber-950/70 px-2.5 py-0.5 rounded-full border border-amber-300/60">
-                {isUrdu ? 'سپر ایڈمن لاگ ان' : 'Super Admin Active'}
-              </span>
-            </div>
-            <AdminReconciliationTable
-              currentMonth={selectedMonth}
-              currentYear={selectedYear}
-              previousMonthRevenue={previousMonthData?.collection || 282250}
+            ) : detectedGroup ? (
+              <div className="bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-slate-800 dark:to-slate-800/80 border border-blue-200/80 dark:border-slate-700 rounded-2xl p-4 sm:px-6 sm:py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
+                <div className="flex items-center gap-3.5">
+                  <div className="size-11 rounded-2xl bg-primary text-white flex items-center justify-center font-bold text-sm shadow-md shadow-primary/20 flex-shrink-0">
+                    <MessageSquare size={22} />
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-sm sm:text-base font-extrabold text-slate-800 dark:text-slate-100">
+                        {isUrdu ? 'خوش آمدید! واٹس ایپ گروپ سے تشریف لائے ہیں:' : 'Welcome! Visiting from WhatsApp Group:'}
+                      </span>
+                      <span className="text-xs font-black px-2.5 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
+                        {detectedGroup}
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                      {isUrdu ? 'اپنا نام اور گھر کا پتہ اس ڈیوائس سے لنک کرنے کے لیے "شناخت درج کریں" پر کلک کریں۔' : 'Tap "Identify Yourself" to link your Name & House Address to this device.'}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 self-start sm:self-auto">
+                  <button
+                    onClick={() => setShowCheckInModal(true)}
+                    className="bg-primary hover:bg-primary-hover text-white text-xs font-extrabold px-4 py-2.5 rounded-xl transition-all shadow-sm flex items-center justify-center gap-2 active:scale-98 cursor-pointer"
+                  >
+                    <UserCheck size={15} /> {isUrdu ? 'شناخت درج کریں' : 'Identify Yourself'}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-slate-800 dark:to-slate-800/80 border border-blue-200/80 dark:border-slate-700 rounded-2xl p-4 sm:px-6 sm:py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
+                <div className="flex items-center gap-3.5">
+                  <div className="size-11 rounded-2xl bg-primary text-white flex items-center justify-center font-bold text-sm shadow-md shadow-primary/20 flex-shrink-0">
+                    <User size={22} />
+                  </div>
+                  <div>
+                    <p className="text-sm font-extrabold text-slate-800 dark:text-slate-100">
+                      {isUrdu ? 'کمیونٹی اخراجات پورٹل میں خوش آمدید' : 'Welcome to the Community Expense Portal'}
+                    </p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                      {isUrdu ? 'واٹس ایپ گروپ ممبر ہونا ضروری نہیں۔ ماہانہ مالیاتی اکاؤنٹس، پانی کا شیڈول اور کمیونٹی ریکارڈ دیکھیں۔' : 'No WhatsApp group membership required! Browse monthly financial accounts, check water schedule, and community records.'}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 self-start sm:self-auto">
+                  <button
+                    onClick={() => setShowCheckInModal(true)}
+                    className="bg-primary hover:bg-primary-hover text-white text-xs font-extrabold px-4 py-2.5 rounded-xl transition-all shadow-sm flex items-center justify-center gap-2 active:scale-98 cursor-pointer"
+                  >
+                    <UserCheck size={15} /> {isUrdu ? 'شناخت درج کریں' : 'Identify Yourself'}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Header Section with Month Selector */}
+            <Header
+              selectedMonth={selectedMonth}
+              selectedYear={selectedYear}
+              onMonthChange={handleMonthChange}
+              onYearChange={handleYearChange}
+              isAdmin={isAdmin}
+            />
+
+            {/* What Changed This Month? Headline Variance Banner */}
+            <MonthlyVarianceBanner
+              selectedMonth={currentMonthKey}
+              allExpenses={data.expenses || []}
+              currency={data.settings?.currency || 'PKR'}
+            />
+
+            {/* Summary Cards */}
+            <SummaryCards
+              openingBalance={totals?.record?.openingBalance ?? 0}
+              monthlyCollection={totals?.record?.monthlyCollection ?? 0}
+              totalExpense={totals?.totalExpense ?? 0}
+              netCashFlow={totals?.netCashFlow ?? 0}
+              status={totals?.status || 'Surplus'}
+              closingBalance={totals?.closingBalance ?? 0}
+              isOverdrawn={totals?.isOverdrawn ?? false}
+              saving={totals?.saving ?? 0}
+              totalSaving={totals?.totalSaving ?? 0}
+              currency={data?.settings?.currency || 'PKR'}
+              isNoData={totals?.record?.isNoData ?? false}
+              settings={data?.settings}
+              targetCollection={data?.settings?.defaultMonthlyCollection || 300000}
+            />
+
+            {/* Contextual Dynamic Resident Alert Banner (Deficit vs Surplus) */}
+            <DynamicAlertBanner
+              netCashFlow={totals?.netCashFlow ?? 0}
+              currency={data?.settings?.currency || 'PKR'}
+              customNote={totals?.record?.note}
+              isNoData={totals?.record?.isNoData ?? false}
             />
           </section>
-        )}
 
-        {/* What Changed This Month? Headline Variance Banner */}
-        <MonthlyVarianceBanner
-          selectedMonth={currentMonthKey}
-          allExpenses={data.expenses || []}
-          currency={data.settings?.currency || 'PKR'}
-        />
-
-        {/* Water Supply Tracker */}
-        <WaterSupplyTracker 
-          entries={(() => {
-            const ws = data.waterSupply?.find(item => item.id === currentMonthKey)
-            if (!ws) return []
-            if (ws.entries) return ws.entries
-            if (ws.start) return [{ id: 'legacy', start: ws.start, end: ws.end }]
-            return []
-          })()} 
-          allWaterSupply={data.waterSupply || []}
-          isAdmin={isAdmin}
-        />
-
-        {/* Summary Cards */}
-        <SummaryCards
-          openingBalance={totals?.record?.openingBalance ?? 0}
-          monthlyCollection={totals?.record?.monthlyCollection ?? 0}
-          totalExpense={totals?.totalExpense ?? 0}
-          netCashFlow={totals?.netCashFlow ?? 0}
-          status={totals?.status || 'Surplus'}
-          closingBalance={totals?.closingBalance ?? 0}
-          isOverdrawn={totals?.isOverdrawn ?? false}
-          saving={totals?.saving ?? 0}
-          totalSaving={totals?.totalSaving ?? 0}
-          currency={data?.settings?.currency || 'PKR'}
-          isNoData={totals?.record?.isNoData ?? false}
-        />
-
-        {/* 3D Month-over-Month Comparison Card */}
-        <MonthComparison3D
-          previousMonth={previousMonthData}
-          currentMonth={currentMonthData}
-          currency={data?.settings?.currency || 'PKR'}
-        />
-
-        {/* Contextual Dynamic Resident Alert Banner (Deficit vs Surplus) */}
-        <DynamicAlertBanner
-          netCashFlow={totals?.netCashFlow ?? 0}
-          currency={data?.settings?.currency || 'PKR'}
-          customNote={totals?.record?.note}
-          isNoData={totals?.record?.isNoData ?? false}
-        />
-
-        {/* 3D Expense Breakdown & Category Allocation */}
-        <Charts
-          expenses={monthlyExpenses}
-          allExpenses={data.expenses}
-          monthlyRecords={data.monthlyRecords}
-          selectedMonth={currentMonthKey}
-          totalExpense={totals?.totalExpense}
-          currency={data?.settings?.currency || 'PKR'}
-        />
-
-        {/* Main Expense Comparison Table */}
-        <ExpenseTable
-          expenses={monthlyExpenses}
-          allExpenses={data.expenses}
-          settings={data.settings}
-          selectedMonth={currentMonthKey}
-          totals={totals}
-          isAdmin={isAdmin}
-        />
-
-        {/* Scope & Governance (Left) + Management Contacts & Queries (Right) */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-          <ScopeGovernanceSection t={t} isUrdu={isUrdu} />
-          <ManagementContactsSection settings={data?.settings} t={t} isUrdu={isUrdu} />
-        </div>
-
-        {/* ─── Resident Reviews & Community Feedback Section ─── */}
-        <section className="relative overflow-hidden bg-gradient-to-br from-blue-600/10 via-indigo-600/5 to-purple-600/10 dark:from-slate-800/90 dark:to-slate-900/90 rounded-2xl sm:rounded-3xl p-5 sm:p-7 lg:p-9 border border-blue-500/20 dark:border-slate-700 shadow-sm space-y-6">
-          <div className="absolute top-0 right-0 -mr-20 -mt-20 w-72 h-72 bg-blue-500/10 rounded-full blur-3xl pointer-events-none" />
-          <div className="absolute bottom-0 left-0 -ml-20 -mb-20 w-72 h-72 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
-
-          <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-primary/10 dark:border-slate-700/60 pb-5">
-            <div>
-              <div className="flex items-center gap-2 mb-1.5 flex-wrap">
-                <span className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider px-3 py-1 rounded-full bg-blue-100 text-blue-800 dark:bg-blue-950/70 dark:text-blue-300 border border-blue-200 dark:border-blue-800/60 shadow-2xs">
-                  <Sparkles size={12} className="text-blue-600 dark:text-blue-400" />
-                  {t.reviewsBadge}
+          {/* ================= SUPER ADMIN RECONCILIATION ENGINE ================= */}
+          {isAdmin && (
+            <section id="admin-ledger" className="bg-slate-50/80 dark:bg-slate-900/60 p-4 sm:p-6 rounded-3xl border-2 border-amber-500/40 shadow-lg">
+              <div className="flex items-center justify-between mb-2">
+                <div className="flex items-center gap-2">
+                  <span className="size-2 rounded-full bg-amber-500 animate-pulse" />
+                  <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-slate-100">
+                    {isUrdu ? 'سپر ایڈمن وصولی و مصدقہ فنڈز جائزہ' : 'Super Admin Payment Reconciliation & Resident Ledger'}
+                  </h3>
+                </div>
+                <span className="text-xs font-bold text-amber-700 dark:text-amber-300 bg-amber-100 dark:bg-amber-950/70 px-2.5 py-0.5 rounded-full border border-amber-300/60">
+                  {isUrdu ? 'سپر ایڈمن لاگ ان' : 'Super Admin Active'}
                 </span>
-                {feedbackList.length > 0 && (
-                  <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-                    <CheckCircle2 size={12} /> {feedbackList.length} {feedbackList.length === 1 ? t.verifiedReviewSingle : t.verifiedReviewsCount}
-                  </span>
-                )}
               </div>
-              <h3 className="text-lg sm:text-2xl font-black text-slate-900 dark:text-slate-100 tracking-tight">
-                {t.reviewsHeading}
-              </h3>
-              <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-2xl leading-relaxed">
-                {t.reviewsSubheading}
-              </p>
+              <AdminReconciliationTable
+                currentMonth={selectedMonth}
+                currentYear={selectedYear}
+                previousMonthRevenue={previousMonthData?.collection || 282250}
+              />
+            </section>
+          )}
+
+          {/* Water Supply Tracker */}
+          <section id="water-supply">
+            <WaterSupplyTracker 
+              entries={(() => {
+                const ws = data.waterSupply?.find(item => item.id === currentMonthKey)
+                if (!ws) return []
+                if (ws.entries) return ws.entries
+                if (ws.start) return [{ id: 'legacy', start: ws.start, end: ws.end }]
+                return []
+              })()} 
+              allWaterSupply={data.waterSupply || []}
+              isAdmin={isAdmin}
+            />
+          </section>
+
+          {/* 3D Month-over-Month Comparison & Charts */}
+          <section id="comparison-charts" className="space-y-8">
+            <MonthComparison3D
+              previousMonth={previousMonthData}
+              currentMonth={currentMonthData}
+              currency={data?.settings?.currency || 'PKR'}
+            />
+
+            {/* 3D Expense Breakdown & Category Allocation */}
+            <Charts
+              expenses={monthlyExpenses}
+              allExpenses={data.expenses}
+              monthlyRecords={data.monthlyRecords}
+              selectedMonth={currentMonthKey}
+              totalExpense={totals?.totalExpense}
+              currency={data?.settings?.currency || 'PKR'}
+            />
+          </section>
+
+          {/* Main Expense Comparison Table */}
+          <section id="expense-table">
+            <ExpenseTable
+              expenses={monthlyExpenses}
+              allExpenses={data.expenses}
+              settings={data.settings}
+              selectedMonth={currentMonthKey}
+              totals={totals}
+              isAdmin={isAdmin}
+            />
+          </section>
+
+          {/* Scope, Governance, Contacts & Resident Reviews */}
+          <section id="feedback" className="space-y-8">
+            {/* Scope & Governance (Left) + Management Contacts & Queries (Right) */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+              <ScopeGovernanceSection t={t} isUrdu={isUrdu} />
+              <ManagementContactsSection settings={data?.settings} t={t} isUrdu={isUrdu} />
             </div>
 
-            <div className="flex items-center gap-2.5 sm:gap-3 flex-wrap">
-              {feedbackList.length > 0 && (
-                <div className="flex items-center gap-2 bg-white dark:bg-slate-800 border border-amber-200 dark:border-amber-900/60 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-2xl shadow-xs">
-                  <div className="flex items-center gap-0.5">
-                    {[...Array(5)].map((_, i) => (
-                      <Star key={i} size={14} className="fill-amber-400 text-amber-400" />
+            {/* ─── Resident Reviews & Community Feedback Section ─── */}
+            <section className="relative overflow-hidden bg-gradient-to-br from-blue-600/10 via-indigo-600/5 to-purple-600/10 dark:from-slate-800/90 dark:to-slate-900/90 rounded-2xl sm:rounded-3xl p-5 sm:p-7 lg:p-9 border border-blue-500/20 dark:border-slate-700 shadow-sm space-y-6">
+              <div className="absolute top-0 right-0 -mr-20 -mt-20 w-72 h-72 bg-blue-500/10 rounded-full blur-3xl pointer-events-none" />
+              <div className="absolute bottom-0 left-0 -ml-20 -mb-20 w-72 h-72 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
+
+              <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-primary/10 dark:border-slate-700/60 pb-5">
+                <div>
+                  <div className="flex items-center gap-2 mb-1.5 flex-wrap">
+                    <span className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider px-3 py-1 rounded-full bg-blue-100 text-blue-800 dark:bg-blue-950/70 dark:text-blue-300 border border-blue-200 dark:border-blue-800/60 shadow-2xs">
+                      <Sparkles size={12} className="text-blue-600 dark:text-blue-400" />
+                      {t.reviewsBadge}
+                    </span>
+                    {feedbackList.length > 0 && (
+                      <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                        <CheckCircle2 size={12} /> {feedbackList.length} {feedbackList.length === 1 ? t.verifiedReviewSingle : t.verifiedReviewsCount}
+                      </span>
+                    )}
+                  </div>
+                  <h3 className="text-lg sm:text-2xl font-black text-slate-900 dark:text-slate-100 tracking-tight">
+                    {t.reviewsHeading}
+                  </h3>
+                  <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-2xl leading-relaxed">
+                    {t.reviewsSubheading}
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2.5 sm:gap-3 flex-wrap">
+                  {feedbackList.length > 0 && (
+                    <div className="flex items-center gap-2 bg-white dark:bg-slate-800 border border-amber-200 dark:border-amber-900/60 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-2xl shadow-xs">
+                      <div className="flex items-center gap-0.5">
+                        {[...Array(5)].map((_, i) => (
+                          <Star key={i} size={14} className="fill-amber-400 text-amber-400" />
+                        ))}
+                      </div>
+                      <div className="border-l border-slate-200 dark:border-slate-700 pl-2 text-left">
+                        <p className="text-xs font-black text-slate-800 dark:text-slate-200 leading-none">{avgRating} / 5.0</p>
+                        <p className="text-[9px] text-amber-600 dark:text-amber-400 font-bold leading-none mt-0.5">{t.topRated}</p>
+                      </div>
+                    </div>
+                  )}
+
+                  <button
+                    onClick={handleOpenFeedback}
+                    className="inline-flex items-center gap-2 px-4 py-2 sm:py-2.5 bg-primary hover:bg-primary-hover text-white text-xs font-extrabold rounded-2xl shadow-sm shadow-primary/25 transition-all active:scale-95 whitespace-nowrap cursor-pointer"
+                  >
+                    <Star size={14} className="fill-white" />
+                    <span>{t.btnLeaveReview}</span>
+                  </button>
+                </div>
+              </div>
+
+              {feedbackList.length === 0 ? (
+                <div className="relative z-10 text-center py-10 px-4 bg-white/70 dark:bg-slate-800/70 rounded-2xl sm:rounded-3xl border border-dashed border-slate-200 dark:border-slate-700 max-w-lg mx-auto space-y-3">
+                  <div className="size-12 rounded-2xl bg-amber-500/10 text-amber-500 flex items-center justify-center mx-auto">
+                    <Star size={24} className="fill-amber-400" />
+                  </div>
+                  <h4 className="text-base font-extrabold text-slate-800 dark:text-slate-100">
+                    {t.noReviewsTitle}
+                  </h4>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed max-w-md mx-auto">
+                    {t.noReviewsDesc}
+                  </p>
+
+                  <div className="flex items-center justify-center gap-2 pt-2">
+                    {[1, 2, 3, 4, 5].map((star) => (
+                      <button
+                        key={star}
+                        type="button"
+                        onClick={() => {
+                          setFeedbackRating(star)
+                          handleOpenFeedback()
+                        }}
+                        className="p-1.5 rounded-xl hover:bg-amber-100/60 dark:hover:bg-amber-950/40 hover:scale-125 transition-transform cursor-pointer"
+                        title={`Rate ${star} Stars`}
+                      >
+                        <Star size={28} className="fill-amber-400 text-amber-400 drop-shadow-sm" />
+                      </button>
                     ))}
                   </div>
-                  <div className="border-l border-slate-200 dark:border-slate-700 pl-2 text-left">
-                    <p className="text-xs font-black text-slate-800 dark:text-slate-200 leading-none">{avgRating} / 5.0</p>
-                    <p className="text-[9px] text-amber-600 dark:text-amber-400 font-bold leading-none mt-0.5">{t.topRated}</p>
+
+                  <div className="pt-1">
+                    <button
+                      type="button"
+                      onClick={handleOpenFeedback}
+                      className="inline-flex items-center gap-2 px-5 py-2.5 bg-primary hover:bg-primary-hover text-white text-xs font-black rounded-xl shadow-md shadow-primary/20 transition-all active:scale-95 cursor-pointer"
+                    >
+                      <Star size={14} className="fill-white" />
+                      <span>{isUrdu ? 'ابھی اپنی رائے اور ریٹنگ درج کریں' : 'Rate & Leave Your Review Now'}</span>
+                    </button>
                   </div>
                 </div>
-              )}
+              ) : (
+                <div className="relative z-10 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+                  {feedbackList.map((f, idx) => {
+                    const rating = Number(f.rating) || 5
+                    const initials = (f.name || 'R').charAt(0).toUpperCase()
+                    return (
+                      <div
+                        key={f.id || idx}
+                        className="bg-white dark:bg-slate-800 rounded-2xl sm:rounded-3xl p-5 border border-slate-200/80 dark:border-slate-700 shadow-md shadow-blue-500/5 hover:shadow-xl hover:-translate-y-0.5 transition-all duration-300 flex flex-col justify-between"
+                      >
+                        <div>
+                          <div className="flex items-start justify-between gap-3 mb-3">
+                            <div className="flex items-center gap-3 min-w-0 flex-1">
+                              <div className="relative size-10 sm:size-11 rounded-full bg-gradient-to-tr from-primary to-indigo-600 text-white font-black text-sm flex items-center justify-center shadow-md shadow-primary/20 flex-shrink-0">
+                                {initials}
+                                <div
+                                  className="absolute -bottom-1 -right-1 size-4 sm:size-5 bg-blue-500 text-white rounded-full flex items-center justify-center border-2 border-white dark:border-slate-800 shadow-xs"
+                                  title={isUrdu ? "تصدیق شدہ رہائشی" : "Verified Resident Profile"}
+                                >
+                                  <Check size={10} strokeWidth={3} />
+                                </div>
+                              </div>
 
-              <button
-                onClick={handleOpenFeedback}
-                className="inline-flex items-center gap-2 px-4 py-2 sm:py-2.5 bg-primary hover:bg-primary-hover text-white text-xs font-extrabold rounded-2xl shadow-sm shadow-primary/25 transition-all active:scale-95 whitespace-nowrap cursor-pointer"
-              >
-                <Star size={14} className="fill-white" />
-                <span>{t.btnLeaveReview}</span>
-              </button>
-            </div>
-          </div>
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                  <p className="font-extrabold text-sm text-slate-800 dark:text-slate-100 leading-tight truncate">
+                                    {f.name}
+                                  </p>
+                                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200/50 flex-shrink-0">
+                                    {t.verifiedResident}
+                                  </span>
+                                </div>
+                                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 flex items-center gap-1 truncate font-medium">
+                                  <Home size={11} className="text-purple-500 flex-shrink-0" />
+                                  <span className="truncate">{f.houseAddress || 'Sector 7D/1'}</span>
+                                </p>
+                              </div>
+                            </div>
 
-          {feedbackList.length === 0 ? (
-            <div className="relative z-10 text-center py-10 px-4 bg-white/70 dark:bg-slate-800/70 rounded-2xl sm:rounded-3xl border border-dashed border-slate-200 dark:border-slate-700 max-w-lg mx-auto space-y-3">
-              <div className="size-12 rounded-2xl bg-amber-500/10 text-amber-500 flex items-center justify-center mx-auto">
-                <Star size={24} className="fill-amber-400" />
-              </div>
-              <h4 className="text-base font-extrabold text-slate-800 dark:text-slate-100">
-                {t.noReviewsTitle}
-              </h4>
-              <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed max-w-md mx-auto">
-                {t.noReviewsDesc}
-              </p>
-
-              <div className="flex items-center justify-center gap-2 pt-2">
-                {[1, 2, 3, 4, 5].map((star) => (
-                  <button
-                    key={star}
-                    type="button"
-                    onClick={() => {
-                      setFeedbackRating(star)
-                      handleOpenFeedback()
-                    }}
-                    className="p-1.5 rounded-xl hover:bg-amber-100/60 dark:hover:bg-amber-950/40 hover:scale-125 transition-transform cursor-pointer"
-                    title={`Rate ${star} Stars`}
-                  >
-                    <Star size={28} className="fill-amber-400 text-amber-400 drop-shadow-sm" />
-                  </button>
-                ))}
-              </div>
-
-              <div className="pt-1">
-                <button
-                  type="button"
-                  onClick={handleOpenFeedback}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 bg-primary hover:bg-primary-hover text-white text-xs font-black rounded-xl shadow-md shadow-primary/20 transition-all active:scale-95 cursor-pointer"
-                >
-                  <Star size={14} className="fill-white" />
-                  <span>{isUrdu ? 'ابھی اپنی رائے اور ریٹنگ درج کریں' : 'Rate & Leave Your Review Now'}</span>
-                </button>
-              </div>
-            </div>
-          ) : (
-            <div className="relative z-10 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
-              {feedbackList.map((f, idx) => {
-                const rating = Number(f.rating) || 5
-                const initials = (f.name || 'R').charAt(0).toUpperCase()
-                return (
-                  <div
-                    key={f.id || idx}
-                    className="bg-white dark:bg-slate-800 rounded-2xl sm:rounded-3xl p-5 border border-slate-200/80 dark:border-slate-700 shadow-md shadow-blue-500/5 hover:shadow-xl hover:-translate-y-0.5 transition-all duration-300 flex flex-col justify-between"
-                  >
-                    <div>
-                      <div className="flex items-start justify-between gap-3 mb-3">
-                        <div className="flex items-center gap-3 min-w-0 flex-1">
-                          <div className="relative size-10 sm:size-11 rounded-full bg-gradient-to-tr from-primary to-indigo-600 text-white font-black text-sm flex items-center justify-center shadow-md shadow-primary/20 flex-shrink-0">
-                            {initials}
                             <div
-                              className="absolute -bottom-1 -right-1 size-4 sm:size-5 bg-blue-500 text-white rounded-full flex items-center justify-center border-2 border-white dark:border-slate-800 shadow-xs"
-                              title={isUrdu ? "تصدیق شدہ رہائشی" : "Verified Resident Profile"}
+                              className="size-7 sm:size-8 rounded-full bg-blue-50 dark:bg-blue-950/60 border border-blue-100 dark:border-blue-900/60 flex items-center justify-center text-blue-600 dark:text-blue-400 flex-shrink-0"
+                              title={isUrdu ? "تصدیق شدہ جائزہ" : "Verified Community Review"}
                             >
-                              <Check size={10} strokeWidth={3} />
+                              <ShieldCheck size={16} />
                             </div>
                           </div>
 
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-center gap-1.5 flex-wrap">
-                              <p className="font-extrabold text-sm text-slate-800 dark:text-slate-100 leading-tight truncate">
-                                {f.name}
-                              </p>
-                              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200/50 flex-shrink-0">
-                                {t.verifiedResident}
-                              </span>
+                          <div className="flex items-center gap-2 my-2.5">
+                            <div className="flex items-center gap-0.5">
+                              {[...Array(5)].map((_, sIdx) => (
+                                <Star
+                                  key={sIdx}
+                                  size={15}
+                                  className={sIdx < rating ? 'fill-amber-400 text-amber-400' : 'text-slate-200 dark:text-slate-600'}
+                                />
+                              ))}
                             </div>
-                            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 flex items-center gap-1 truncate font-medium">
-                              <Home size={11} className="text-purple-500 flex-shrink-0" />
-                              <span className="truncate">{f.houseAddress || 'Sector 7D/1'}</span>
-                            </p>
+                            <span className="text-xs font-semibold text-slate-400">
+                              {timeAgo(f.timestamp) || translateMonth(f.dateStr, lang) || t.recently}
+                            </span>
                           </div>
+
+                          <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-200 leading-relaxed font-normal mt-2">
+                            &ldquo;{f.comment || t.defaultReviewComment}&rdquo;
+                          </p>
                         </div>
 
-                        <div
-                          className="size-7 sm:size-8 rounded-full bg-blue-50 dark:bg-blue-950/60 border border-blue-100 dark:border-blue-900/60 flex items-center justify-center text-blue-600 dark:text-blue-400 flex-shrink-0"
-                          title={isUrdu ? "تصدیق شدہ جائزہ" : "Verified Community Review"}
-                        >
-                          <ShieldCheck size={16} />
+                        <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-700 flex items-center justify-between text-[11px]">
+                          <span className="inline-flex items-center gap-1 font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-full border border-emerald-200/60 dark:border-emerald-800/40">
+                            <CheckCircle2 size={11} /> {t.verifiedReviewBadge}
+                          </span>
+                          <span className="text-slate-400 font-semibold">
+                            {translateMonth(f.monthViewed || currentMonthKey, lang)}
+                          </span>
                         </div>
                       </div>
-
-                      <div className="flex items-center gap-2 my-2.5">
-                        <div className="flex items-center gap-0.5">
-                          {[...Array(5)].map((_, sIdx) => (
-                            <Star
-                              key={sIdx}
-                              size={15}
-                              className={sIdx < rating ? 'fill-amber-400 text-amber-400' : 'text-slate-200 dark:text-slate-600'}
-                            />
-                          ))}
-                        </div>
-                        <span className="text-xs font-semibold text-slate-400">
-                          {timeAgo(f.timestamp) || translateMonth(f.dateStr, lang) || t.recently}
-                        </span>
-                      </div>
-
-                      <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-200 leading-relaxed font-normal mt-2">
-                        &ldquo;{f.comment || t.defaultReviewComment}&rdquo;
-                      </p>
-                    </div>
-
-                    <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-700 flex items-center justify-between text-[11px]">
-                      <span className="inline-flex items-center gap-1 font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-full border border-emerald-200/60 dark:border-emerald-800/40">
-                        <CheckCircle2 size={11} /> {t.verifiedReviewBadge}
-                      </span>
-                      <span className="text-slate-400 font-semibold">
-                        {translateMonth(f.monthViewed || currentMonthKey, lang)}
-                      </span>
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
-          )}
-        </section>
-
-      </main>
+                    )
+                  })}
+                </div>
+              )}
+            </section>
+          </section>
+        </main>
+      </div>
       
-      <footer className="bg-white dark:bg-background-dark border-t border-primary/10 pt-6 pb-[max(5rem,calc(env(safe-area-inset-bottom)+4rem))] lg:pb-10 text-center text-slate-400 text-xs">
+      <footer className="bg-white dark:bg-[#060913] border-t border-primary/10 dark:border-white/10 pt-6 pb-[max(5rem,calc(env(safe-area-inset-bottom)+4rem))] lg:pb-10 text-center text-slate-400 text-xs">
         <div className="flex flex-col sm:flex-row items-center justify-center gap-1.5 sm:gap-3 text-slate-500 dark:text-slate-400 font-medium">
           <span>© 2026 Sector 7D/1 Residents Management System</span>
           <span className="hidden sm:inline text-slate-300 dark:text-slate-600">•</span>
@@ -1544,44 +1630,59 @@ export default function ViewerDashboard() {
         </div>
       )}
 
-      {/* WhatsApp 1080px Summary Snapshot Modal */}
-      <WhatsAppSnapshotModal
-        isOpen={showWhatsAppSnapshotModal}
-        onClose={() => setShowWhatsAppSnapshotModal(false)}
-        selectedMonth={currentMonthKey}
-        totals={totals}
-        allExpenses={data.expenses || []}
-        currency={data.settings?.currency || 'PKR'}
-      />
+      {/* Lazy-Loaded Heavy Modals wrapped in Suspense */}
+      <Suspense fallback={null}>
+        {/* Command Finder Spotlight Modal (Cmd+K) */}
+        <CommandFinderModal
+          isOpen={showCommandFinder}
+          onClose={() => setShowCommandFinder(false)}
+          expenses={monthlyExpenses}
+          onOpenBankDetails={() => setShowBankDetailsModal(true)}
+          onOpenReceiptUpload={() => setShowBankDetailsModal(true)}
+          onExportCSV={() => exportToCSV(monthlyExpenses, totals, currentMonthKey)}
+          onToggleAdmin={toggleAdminMode}
+          isAdmin={isAdmin}
+        />
 
-      {/* 3D Metal Bank & Raast Passbook Details Modal with Receipt Upload Engine */}
-      <BankDetailsModal
-        isOpen={showBankDetailsModal}
-        onClose={() => setShowBankDetailsModal(false)}
-        currentUser={currentResidentProfile}
-        currentMonth={selectedMonth || 'September'}
-        currentYear={selectedYear || 2026}
-      />
+        {/* WhatsApp 1080px Summary Snapshot Modal */}
+        <WhatsAppSnapshotModal
+          isOpen={showWhatsAppSnapshotModal}
+          onClose={() => setShowWhatsAppSnapshotModal(false)}
+          selectedMonth={currentMonthKey}
+          totals={totals}
+          allExpenses={data.expenses || []}
+          currency={data.settings?.currency || 'PKR'}
+        />
 
-      {/* Smart Pre-Exit Rating & Review Prompt (Desktop & Mobile) */}
-      <ExitIntentFeedbackModal
-        resident={resident}
-        currentMonthKey={currentMonthKey}
-        onSubmitFeedback={handleExitFeedbackSubmit}
-        isAdmin={isAdmin}
-      />
+        {/* 3D Metal Bank & Raast Passbook Details Modal with Receipt Upload Engine */}
+        <BankDetailsModal
+          isOpen={showBankDetailsModal}
+          onClose={() => setShowBankDetailsModal(false)}
+          currentUser={currentResidentProfile}
+          currentMonth={selectedMonth || 'September'}
+          currentYear={selectedYear || 2026}
+        />
 
-      {/* Smart Monthly Payment Reminder Modal & Desktop Floating Dock (Active 1st - 15th) */}
-      <MonthlyPaymentReminderModal
-        isOpen={showPaymentReminderModal}
-        onClose={() => setShowPaymentReminderModal(false)}
-        onOpen={() => setShowPaymentReminderModal(true)}
-        currentMonthKey={currentMonthKey}
-        selectedMonth={selectedMonth}
-        selectedYear={selectedYear}
-        resident={resident}
-        onPayDues={() => setShowBankDetailsModal(true)}
-      />
+        {/* Smart Pre-Exit Rating & Review Prompt (Desktop & Mobile) */}
+        <ExitIntentFeedbackModal
+          resident={resident}
+          currentMonthKey={currentMonthKey}
+          onSubmitFeedback={handleExitFeedbackSubmit}
+          isAdmin={isAdmin}
+        />
+
+        {/* Smart Monthly Payment Reminder Modal & Desktop Floating Dock (Active 1st - 15th) */}
+        <MonthlyPaymentReminderModal
+          isOpen={showPaymentReminderModal}
+          onClose={() => setShowPaymentReminderModal(false)}
+          onOpen={() => setShowPaymentReminderModal(true)}
+          currentMonthKey={currentMonthKey}
+          selectedMonth={selectedMonth}
+          selectedYear={selectedYear}
+          resident={resident}
+          onPayDues={() => setShowBankDetailsModal(true)}
+        />
+      </Suspense>
     </div>
   )
 }

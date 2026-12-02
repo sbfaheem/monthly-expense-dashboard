@@ -9,8 +9,7 @@ export default function WaterSupplyTracker({ entries = [], allWaterSupply = [], 
   const { lang, t } = useLanguage()
   const isUrdu = lang === 'ur'
 
-  // Calculate durations for each entry and the cumulative total
-  let totalMs = 0
+  // Calculate durations for each entry
   const processedEntries = (entries || []).map((entry, idx) => {
     const dStart = entry.start ? new Date(entry.start) : null
     const dEnd = entry.end ? new Date(entry.end) : null
@@ -18,7 +17,6 @@ export default function WaterSupplyTracker({ entries = [], allWaterSupply = [], 
 
     if (dStart && dEnd && dEnd >= dStart) {
       const diffMs = dEnd - dStart
-      totalMs += diffMs
       const days = Math.floor(diffMs / (1000 * 60 * 60 * 24))
       const hours = Math.floor((diffMs % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60))
       const minutes = Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60))

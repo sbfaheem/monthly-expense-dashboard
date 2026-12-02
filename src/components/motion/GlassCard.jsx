@@ -70,7 +70,7 @@ export const GlassCard = ({
       )}
 
       {/* Content */}
-      <div className="relative z-10 h-full">{children}</div>
+      <div className="relative z-10 w-full min-w-0 h-full">{children}</div>
     </div>
   )
 }

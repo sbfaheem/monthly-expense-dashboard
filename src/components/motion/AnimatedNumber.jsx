@@ -101,6 +101,8 @@ export const AnimatedNumber = ({
     motionVal,
   ])
 
+  const hasDisplayClass = /\b(block|inline-flex|flex|grid|hidden|inline)\b/.test(className)
+
   return (
     <span
       ref={spanRef}
@@ -112,7 +114,7 @@ export const AnimatedNumber = ({
         fontFeatureSettings: '"tnum" 1, "zero" 0',
         ...style,
       }}
-      className={`font-sans tabular-nums whitespace-nowrap inline-block ${className}`}
+      className={`${hasDisplayClass ? '' : 'inline-block '}font-sans tabular-nums whitespace-nowrap ${className}`}
     >
       {formatFormattedValue(shouldReduceMotion ? target : startVal, {
         prefix,

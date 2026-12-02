@@ -87,6 +87,165 @@ export const BalanceBlock = ({
   const visibleDiscs =
     phase === 'settled' || phase === 'start' ? 0 : Math.min(3, Math.max(0, stackedIncreaseCount))
 
+  // Mobile Compact Mode: Full-width horizontal 3D stage card (zoomed readable numbers + unclipped footer + glass meter)
+  if (compact) {
+    return (
+      <div
+        style={{ perspective: 950 }}
+        className="relative w-full flex items-stretch justify-between gap-3.5 rounded-2xl bg-white/65 dark:bg-slate-900/60 border border-white/85 dark:border-white/15 backdrop-blur-lg p-3.5 select-none"
+      >
+        {/* Left: Zoomed Readable Totals, Delta Chip & Unclipped Prior Footer */}
+        <div className="min-w-0 flex-1 flex flex-col justify-between gap-2 z-20">
+          <div className="space-y-1">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-slate-600 dark:text-slate-300">
+              {isSettled ? (
+                <Sparkles size={13} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
+              ) : (
+                <Layers size={13} className="text-indigo-600 dark:text-indigo-300 shrink-0" />
+              )}
+              <span>{blockTitle}</span>
+            </span>
+
+            <div
+              dir="ltr"
+              style={{ direction: 'ltr', unicodeBidi: 'isolate' }}
+              className={`flex items-baseline justify-start gap-1.5 text-2xl font-black leading-none font-numeric tabular-nums transition-colors duration-300 ${
+                isSettled && isReducedNet
+                  ? 'text-emerald-800 dark:text-emerald-200'
+                  : isSettled && isIncreasedNet
+                  ? 'text-rose-800 dark:text-rose-200'
+                  : 'text-slate-900 dark:text-white'
+              }`}
+            >
+              <span
+                dir={isUrdu ? 'rtl' : 'ltr'}
+                className="text-xs font-extrabold opacity-80"
+              >
+                {displayCurrency}
+              </span>
+              <AnimatedNumber
+                value={runningTotal}
+                from={prevRunningTotal}
+                duration={0.55}
+                triggerKey={`${replayKey}-${stepIndex}-${runningTotal}`}
+              />
+            </div>
+          </div>
+
+          {/* Dedicated Step Delta Row (no overlap) */}
+          <div className="min-h-[28px] flex items-center">
+            <AnimatePresence mode="wait">
+              {activeStep && activeStep.amount !== 0 && !shouldReduceMotion ? (
+                <motion.div
+                  key={`mob-delta-toast-${stepIndex}-${activeStep.key}`}
+                  initial={{ opacity: 0, y: 5, scale: 0.92 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -5, scale: 0.92 }}
+                  transition={{ duration: 0.22 }}
+                  dir="ltr"
+                  style={{ direction: 'ltr', unicodeBidi: 'isolate' }}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-black font-numeric tabular-nums shadow-xs border whitespace-nowrap ${
+                    activeStep.amount > 0
+                      ? 'bg-rose-100/95 text-rose-900 border-rose-300 dark:bg-rose-950/85 dark:text-rose-200 dark:border-rose-600/60'
+                      : activeStep.type === 'other'
+                      ? 'bg-slate-200/95 text-slate-900 border-slate-300 dark:bg-slate-800 dark:text-slate-100 dark:border-slate-600'
+                      : 'bg-emerald-100/95 text-emerald-900 border-emerald-300 dark:bg-emerald-950/85 dark:text-emerald-200 dark:border-emerald-600/60'
+                  }`}
+                >
+                  {activeStep.amount > 0 ? <ArrowUpRight size={13} /> : <ArrowDownRight size={13} />}
+                  <span>
+                    {activeStep.amount > 0 ? '+' : '−'} {formatNumberPKR(activeStep.amount)}
+                  </span>
+                </motion.div>
+              ) : (
+                <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                  {isUrdu ? 'ماہانہ مجموعی تبدیلی مکمل' : 'All steps reconciled'}
+                </span>
+              )}
+            </AnimatePresence>
+          </div>
+
+          {/* Unclipped Baseline Reference Footer */}
+          <div className="pt-2 border-t border-slate-900/[0.06] dark:border-white/[0.08]">
+            <div
+              dir="ltr"
+              style={{ direction: 'ltr', unicodeBidi: 'isolate' }}
+              className="text-xs font-bold text-slate-700 dark:text-slate-200 font-numeric tabular-nums inline-flex items-center flex-wrap gap-1"
+            >
+              <span dir={isUrdu ? 'rtl' : 'ltr'} className="text-slate-500 dark:text-slate-400">
+                {isSettled ? priorDisplay : currentDisplay}:
+              </span>
+              <span dir={isUrdu ? 'rtl' : 'ltr'}>{displayCurrency}</span>
+              <span className="font-black">{formatNumberPKR(isSettled ? totalPrior : totalCurrent)}</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Right: Compact 3D Glass Column Meter */}
+        <div className="shrink-0 w-[80px] h-[124px] relative flex items-end justify-center pb-1">
+          <div
+            style={{ bottom: `${Math.round(baselineNormalized * 100)}%` }}
+            className="pointer-events-none absolute inset-x-0 border-t border-dashed border-slate-400/65 dark:border-slate-500/65 flex justify-end z-10"
+          >
+            <span className="text-[10px] font-bold text-slate-600 dark:text-slate-300 bg-white/90 dark:bg-slate-900/90 px-1 rounded -mt-2.5 whitespace-nowrap">
+              {priorDisplay}
+            </span>
+          </div>
+
+          <motion.div
+            key={`mob-block-drop-${replayKey}`}
+            initial={shouldReduceMotion ? { opacity: 1 } : { y: -28, opacity: 0, rotateX: 14 }}
+            animate={{ y: 0, opacity: 1, rotateX: 6 }}
+            transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+            style={{ transformStyle: 'preserve-3d' }}
+            className="relative flex flex-col items-center justify-end h-full w-[56px]"
+          >
+            {visibleDiscs > 0 && !shouldReduceMotion && (
+              <div className="flex flex-col-reverse items-center gap-0.5 mb-0.5 z-20 shrink-0">
+                {Array.from({ length: visibleDiscs }).map((_, dIdx) => (
+                  <motion.div
+                    key={dIdx}
+                    initial={{ y: -14, opacity: 0, scale: 0.78 }}
+                    animate={{ y: 0, opacity: 1, scale: 1 }}
+                    transition={{ type: 'spring', stiffness: 280, damping: 20 }}
+                    className="w-[50px] h-2 rounded-full bg-gradient-to-r from-rose-400/95 via-rose-300 to-rose-500/95 border border-white/80 shadow-[0_2px_8px_rgba(244,63,94,0.45)]"
+                  />
+                ))}
+              </div>
+            )}
+
+            <div className="relative w-full flex-1 min-h-[76px] flex items-end justify-center">
+              <motion.div
+                animate={{
+                  scaleY: targetScaleY,
+                  scale: isSettled && !shouldReduceMotion ? [1, 1.03, 1] : 1,
+                }}
+                transition={{
+                  scaleY: { duration: 0.48, ease: [0.22, 1, 0.36, 1] },
+                  scale: { duration: 0.5 },
+                }}
+                style={{
+                  transformOrigin: 'bottom center',
+                  willChange: 'transform',
+                }}
+                className={`relative w-full h-full rounded-t-2xl rounded-b-xl bg-gradient-to-b ${capGradient} border backdrop-blur-md transition-shadow duration-300 ${settledGlowClass}`}
+              >
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-x-1 top-1 h-2 rounded-t-xl bg-gradient-to-b from-white/55 to-transparent pointer-events-none"
+                />
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-y-1 left-1 w-1.5 rounded-l-lg bg-gradient-to-r from-white/35 to-transparent pointer-events-none"
+                />
+              </motion.div>
+            </div>
+          </motion.div>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div
       style={{ perspective: 950 }}

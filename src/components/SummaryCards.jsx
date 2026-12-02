@@ -1,8 +1,70 @@
 import React, { useState, useEffect, useRef } from 'react'
-import { motion, useReducedMotion } from 'framer-motion'
+import { motion as Motion, useReducedMotion } from 'framer-motion'
+import gsap from 'gsap'
 import { useLanguage } from '../context/LanguageContext'
 import RollingOdometer from './RollingOdometer'
 import { soundEffects } from '../utils/soundEffects'
+
+function CollectionGoalRing({ percent = 0, targetGoal = 300000, isUrdu = false }) {
+  const circleRef = useRef(null)
+  const radius = 15
+  const circumference = 2 * Math.PI * radius // ~94.25
+
+  useEffect(() => {
+    if (!circleRef.current) return
+    const offset = circumference - (Math.min(100, Math.max(0, percent)) / 100) * circumference
+    gsap.to(circleRef.current, {
+      strokeDashoffset: offset,
+      duration: 1.1,
+      ease: 'power3.out',
+    })
+  }, [percent, circumference])
+
+  return (
+    <div
+      className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-xl bg-orange-500/10 dark:bg-orange-950/40 border border-orange-500/25 shrink-0"
+      title={`${percent}% of PKR ${Number(targetGoal).toLocaleString('en-PK')} target collection`}
+    >
+      <div className="relative size-7 shrink-0 flex items-center justify-center">
+        <svg className="size-7 -rotate-90" viewBox="0 0 36 36">
+          <circle
+            cx="18"
+            cy="18"
+            r={radius}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="3.2"
+            className="text-orange-500/20"
+          />
+          <circle
+            ref={circleRef}
+            cx="18"
+            cy="18"
+            r={radius}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="3.2"
+            strokeLinecap="round"
+            strokeDasharray={circumference}
+            strokeDashoffset={circumference}
+            className="text-orange-500 transition-all duration-300"
+          />
+        </svg>
+        <span className="absolute text-[8px] font-mono font-black text-orange-600 dark:text-orange-400">
+          {percent}%
+        </span>
+      </div>
+      <div className="flex flex-col text-left">
+        <span className="text-[8px] font-bold uppercase tracking-wider text-orange-600 dark:text-orange-400 leading-tight">
+          {isUrdu ? 'ہدف وصولی' : 'Goal Ring'}
+        </span>
+        <span className="text-[10px] font-mono font-black text-slate-700 dark:text-slate-300 leading-none">
+          {percent}%
+        </span>
+      </div>
+    </div>
+  )
+}
 
 export const SummaryCards = ({
   openingBalance = 0,
@@ -11,13 +73,14 @@ export const SummaryCards = ({
   saving = 0,
   totalSaving = 0,
   netCashFlow,
-  status,
   closingBalance,
   isOverdrawn,
   currency = 'PKR',
+  settings = {},
+  targetCollection,
   isNoData = false
 }) => {
-  const { lang, t, isRtl } = useLanguage ? useLanguage() : { lang: 'en', t: {}, isRtl: false }
+  const { lang, t, isRtl } = useLanguage()
   const shouldReduceMotion = useReducedMotion()
 
   // Views & Card state
@@ -53,6 +116,10 @@ export const SummaryCards = ({
 
   const safeOpening = Number(openingBalance || 0)
   const openingStr = (safeOpening < 0 ? '-' : '') + fmt(Math.abs(safeOpening))
+
+  // Monthly collection goal calculation
+  const targetGoal = Number(targetCollection || settings?.defaultMonthlyCollection || 300000)
+  const collectionPct = targetGoal > 0 ? Math.min(100, Math.round((Number(monthlyCollection || 0) / targetGoal) * 100)) : 0
 
   // ================= 5-CARD FINANCIAL SUMMARY SEQUENCE =================
   // 1. Opening Balance
@@ -215,7 +282,7 @@ export const SummaryCards = ({
     return () => {
       if (interval) clearInterval(interval)
     }
-  }, [isAutoPlay, is3DDeckView])
+  }, [isAutoPlay, is3DDeckView]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const handlePanEnd = (e, info) => {
     if (Math.abs(info.offset.x) > 40 || Math.abs(info.offset.y) > 40) {
@@ -352,7 +419,7 @@ export const SummaryCards = ({
             className="relative w-full py-4 px-2 overflow-visible min-h-[380px] sm:min-h-[420px] flex items-center justify-center [touch-action:pan-y] border border-slate-200/60 dark:border-slate-800/80 rounded-3xl bg-[radial-gradient(#e2e8f0_1px,transparent_1px)] dark:bg-[radial-gradient(#334155_1px,transparent_1px)] [background-size:16px_16px]"
           >
             {/* Isometric Angled Deck Container */}
-            <motion.div
+            <Motion.div
               style={{
                 transformStyle: 'preserve-3d',
                 rotateX: 16,
@@ -372,7 +439,7 @@ export const SummaryCards = ({
                 const cardZIndex = 30 - relIndex
 
                 return (
-                  <motion.div
+                  <Motion.div
                     key={card.id}
                     onTap={() => handleCardClick(idx)}
                     onPanEnd={handlePanEnd}
@@ -430,13 +497,20 @@ export const SummaryCards = ({
                           </div>
                         </div>
 
-                        {/* Amount with 3D Rolling Odometer */}
-                        <div className="my-2">
+                        {/* Amount with 3D Rolling Odometer & Collection Goal Ring */}
+                        <div className="my-2 flex items-center justify-between gap-2">
                           <RollingOdometer
                             value={card.value}
                             prefix={displayCurrency}
                             className={`text-3xl font-extrabold tracking-tight ${card.valueColor}`}
                           />
+                          {card.id === 'collection' && (
+                            <CollectionGoalRing
+                              percent={collectionPct}
+                              targetGoal={targetGoal}
+                              isUrdu={isUrdu}
+                            />
+                          )}
                         </div>
 
                         {/* Footer with Active Badge & Bouncing Ball */}
@@ -451,7 +525,7 @@ export const SummaryCards = ({
                             <div className="relative flex items-center z-20">
                               {/* Shockwave Ripple */}
                               {showRipple && (
-                                <motion.div
+                                <Motion.div
                                   initial={{ opacity: 0.9, scale: 0.4 }}
                                   animate={{ opacity: 0, scale: 2 }}
                                   transition={{ duration: 0.4, ease: 'easeOut' }}
@@ -462,7 +536,7 @@ export const SummaryCards = ({
                               )}
 
                               {/* Clickable Badge Trigger */}
-                              <motion.button
+                              <Motion.button
                                 type="button"
                                 aria-label="Advance Card"
                                 whileHover={{ scale: 1.05 }}
@@ -489,7 +563,7 @@ export const SummaryCards = ({
 
                                   {/* Shadow */}
                                   {!shouldReduceMotion && (
-                                    <motion.span
+                                    <Motion.span
                                       animate={{
                                         scale: [1, 0.45, 1],
                                         opacity: [0.65, 0.15, 0.65],
@@ -507,7 +581,7 @@ export const SummaryCards = ({
                                   )}
 
                                   {/* CONTINUOUS BOUNCING GLASS BALL */}
-                                  <motion.div
+                                  <Motion.div
                                     animate={shouldReduceMotion ? {} : {
                                       y: [0, -18, 0],
                                       scaleX: [1.22, 0.9, 1.22],
@@ -532,9 +606,9 @@ export const SummaryCards = ({
                                   >
                                     <span className="absolute top-0.5 left-1 h-1.5 w-2.5 rounded-full bg-white/90 blur-[0.5px] transform -rotate-25 pointer-events-none" />
                                     <span className={`absolute bottom-0.5 right-1 size-1 rounded-full blur-[0.5px] pointer-events-none ${isSurplus ? 'bg-emerald-400/80' : 'bg-rose-400/80'}`} />
-                                  </motion.div>
+                                  </Motion.div>
                                 </div>
-                              </motion.button>
+                              </Motion.button>
                             </div>
                           ) : (
                             <span className="text-[11px] text-slate-400 font-medium">
@@ -544,10 +618,10 @@ export const SummaryCards = ({
                         </div>
                       </div>
                     </div>
-                  </motion.div>
+                  </Motion.div>
                 )
               })}
-            </motion.div>
+            </Motion.div>
           </div>
         </div>
       ) : (
@@ -573,12 +647,19 @@ export const SummaryCards = ({
                 </span>
               </div>
 
-              <div className="my-1">
+              <div className="my-1 flex items-center justify-between gap-2">
                 <RollingOdometer
                   value={card.value}
                   prefix={displayCurrency}
                   className={`text-2xl font-bold tracking-tight select-all ${card.valueColor}`}
                 />
+                {card.id === 'collection' && (
+                  <CollectionGoalRing
+                    percent={collectionPct}
+                    targetGoal={targetGoal}
+                    isUrdu={isUrdu}
+                  />
+                )}
               </div>
 
               <div className={`mt-2 text-xs font-semibold flex items-center gap-1 ${card.noteColor}`}>

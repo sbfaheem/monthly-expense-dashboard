@@ -9,8 +9,8 @@ const MONTHS = [
   'July', 'August', 'September', 'October', 'November', 'December'
 ]
 
-const Header = ({ selectedMonth, selectedYear, onMonthChange, onYearChange, isAdmin, title }) => {
-  const { lang, t, isRtl } = useLanguage()
+const Header = ({ selectedMonth, selectedYear, onMonthChange, onYearChange, title }) => {
+  const { lang, t } = useLanguage()
   const currentDate = new Date()
 
   // ─── Universal Sound Reactions Setting Sync ───
@@ -65,16 +65,20 @@ const Header = ({ selectedMonth, selectedYear, onMonthChange, onYearChange, isAd
     : selectedMonth?.substring(0, 3).toUpperCase()
 
   return (
-    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 lg:gap-6">
+    <div className="flex flex-col 2xl:flex-row 2xl:items-center justify-between gap-3 sm:gap-4 w-full">
       {/* Title & Subtitle */}
-      <div className="space-y-1.5 min-w-0">
-        <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-slate-900 dark:text-slate-100 tracking-tight leading-tight">
+      <div className="space-y-1 min-w-0">
+        <h1 className="text-base sm:text-xl md:text-2xl lg:text-3xl font-extrabold text-slate-900 dark:text-slate-100 tracking-tight leading-tight whitespace-nowrap inline-flex items-baseline flex-nowrap gap-1.5 sm:gap-2">
           {title ? (
             title
           ) : (
             <>
-              {t.appTitle || (isUrdu ? 'ماہانہ اخراجات شیٹ' : 'MONTHLY EXPENSE SHEET')}{' '}
-              <span className="text-primary whitespace-nowrap">– {monthDisplay} {selectedYear}</span>
+              <span className="whitespace-nowrap">
+                {t.appTitle || (isUrdu ? 'ماہانہ اخراجات شیٹ' : 'MONTHLY EXPENSE SHEET')}
+              </span>
+              <span className="text-primary whitespace-nowrap shrink-0">
+                – {monthDisplay} {selectedYear}
+              </span>
             </>
           )}
         </h1>
@@ -86,7 +90,7 @@ const Header = ({ selectedMonth, selectedYear, onMonthChange, onYearChange, isAd
       </div>
 
       {/* Controls: Sound Toggle, Date Dropdowns & Action Buttons */}
-      <div className="flex items-center gap-2 sm:gap-2.5 overflow-x-auto no-scrollbar py-1 max-w-full flex-nowrap shrink-0">
+      <div className="flex items-center gap-2 sm:gap-2.5 overflow-x-auto no-scrollbar py-0.5 max-w-full flex-nowrap shrink-0">
         
         {/* Universal Sound Reaction Setting Toggle Button */}
         <button

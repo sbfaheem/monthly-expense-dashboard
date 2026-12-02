@@ -247,22 +247,24 @@ function MonthlyVarianceBannerInner({
       >
         <GlassCard
           glow="indigo"
-          className="rounded-3xl p-5 sm:p-6 flex items-center gap-4 border border-indigo-200/70 dark:border-white/15"
+          className="rounded-3xl p-5 sm:p-6 border border-indigo-200/70 dark:border-white/15"
         >
-          <div className="size-11 sm:size-12 rounded-2xl bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 flex items-center justify-center shrink-0">
-            <Info size={22} />
-          </div>
-          <div>
-            <h4 className="text-sm sm:text-base font-black text-slate-900 dark:text-slate-100">
-              {isUrdu
-                ? `ابتدائی مالیاتی ریکارڈ: ${translateMonth(selectedMonth, 'ur')}`
-                : `Initial Financial Record: ${selectedMonth}`}
-            </h4>
-            <p className="text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 mt-1">
-              {isUrdu
-                ? 'یہ ابتدائی ریکارڈ ہے۔ اگلے مہینوں کا تقابلی جائزہ خودکار طور پر ظاہر ہوگا۔'
-                : 'This is the starting ledger cycle. Month-over-month variance analytics will compare subsequent months automatically.'}
-            </p>
+          <div className="flex items-center gap-4">
+            <div className="size-11 sm:size-12 rounded-2xl bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 flex items-center justify-center shrink-0">
+              <Info size={22} />
+            </div>
+            <div>
+              <h4 className="text-sm sm:text-base font-black text-slate-900 dark:text-slate-100">
+                {isUrdu
+                  ? `ابتدائی مالیاتی ریکارڈ: ${translateMonth(selectedMonth, 'ur')}`
+                  : `Initial Financial Record: ${selectedMonth}`}
+              </h4>
+              <p className="text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 mt-1">
+                {isUrdu
+                  ? 'یہ ابتدائی ریکارڈ ہے۔ اگلے مہینوں کا تقابلی جائزہ خودکار طور پر ظاہر ہوگا۔'
+                  : 'This is the starting ledger cycle. Month-over-month variance analytics will compare subsequent months automatically.'}
+              </p>
+            </div>
           </div>
         </GlassCard>
       </motion.div>
@@ -455,7 +457,7 @@ function MonthlyVarianceBannerInner({
     >
       <GlassCard
         glow="none"
-        className="rounded-3xl p-3 sm:p-6 lg:p-7 overflow-hidden border border-white/75 dark:border-white/12 space-y-5"
+        className="rounded-3xl p-3.5 sm:p-6 lg:p-7 overflow-hidden border border-white/75 dark:border-white/12 space-y-5"
       >
         {/* Ambient decorative gradient accents behind frosted glass */}
         <div
@@ -690,11 +692,11 @@ function MonthlyVarianceBannerInner({
           </div>
 
           {/* Stage Grid:
-              - On Mobile (< sm): Compact side-by-side waterfall (compact BalanceBlock left + chips stack right)
-              - On Desktop (sm+): Architecture BalanceBlock pedestal left [220px] + interactive FlyingChip grid right */}
-          <div className="flex flex-row sm:grid sm:grid-cols-12 gap-3 sm:gap-4 items-stretch">
+              - On Mobile (< sm): Full-width readable BalanceBlock stage above full-width interactive FlyingChip stack
+              - On Desktop (sm+): Architectural BalanceBlock pedestal left + interactive FlyingChip grid right */}
+          <div className="flex flex-col sm:grid sm:grid-cols-12 gap-3.5 sm:gap-4 items-stretch">
             {/* BalanceBlock column */}
-            <div className="shrink-0 sm:col-span-4 lg:col-span-3 flex">
+            <div className="w-full sm:col-span-4 lg:col-span-3 flex">
               <div className="block sm:hidden w-full">
                 <BalanceBlock
                   phase={activePhase}

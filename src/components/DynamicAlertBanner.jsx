@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { motion, useMotionValue, useSpring, useTransform, useReducedMotion } from 'framer-motion'
+import { motion as Motion, useMotionValue, useSpring, useTransform, useReducedMotion } from 'framer-motion'
 import { AlertTriangle, Sparkles, Volume2, VolumeX, RotateCw } from 'lucide-react'
 import { soundEffects } from '../utils/soundEffects'
 import RollingOdometer from './RollingOdometer'
@@ -11,7 +11,7 @@ export default function DynamicAlertBanner({
   customNote = '',
   isNoData = false
 }) {
-  const { lang } = useLanguage ? useLanguage() : { lang: 'en' }
+  const { lang } = useLanguage()
   const isUrdu = lang === 'ur'
   const shouldReduceMotion = useReducedMotion()
 
@@ -90,6 +90,42 @@ export default function DynamicAlertBanner({
     ? 'اس ماہ اخراجات کلیکشن سے تجاوز کر گئے۔ بقایا جات کی بروقت ادائیگی یقینی بنائیں۔'
     : 'اس ماہ کا سرپلس ریونیو ریزرو فنڈ میں جمع کر دیا گیا ہے۔'
 
+  const shortfallNoteUrdu =
+    'نوٹ: یہ اطلاع دی جاتی ہے کہ اس ماہ کی کلیکشن میں کمی اس لیے آئی ہے کیونکہ کچھ افراد نے اپنی ماہانہ رقم ادا نہیں کی، جس کی وجہ سے مجموعی کلیکشن اور سیونگ متاثر ہوئی ہے۔ براہِ کرم آئندہ وقت پر ادائیگی یقینی بنائیں۔ شکریہ۔'
+
+  const shortfallNoteEnglish =
+    'Note: Please be informed that this month’s collection decreased because some residents did not pay their monthly dues, which affected overall collection and savings. Kindly ensure timely payment in the future. Thank you.'
+
+  const cctvNoteUrdu =
+    'نوٹ: یہ اطلاع دی جاتی ہے کہ اس ماہ کی کلیکشن میں کمی گزشتہ ماہ جمع کیے گئے سی سی ٹی وی کیمروں کے خصوصی یکمشت تعاون (اگست میں 115,000 روپے) کے نہ ہونے کی وجہ سے ہوئی ہے، جبکہ بنیادی آپریشنل اخراجات کے لیے رقم بدستور کافی ہے۔'
+
+  const cctvNoteEnglish =
+    'Note: Please be informed that this month’s collection decreased due to the absence of last month’s special one-time CCTV installation contributions (PKR 115,000 in August), and remains sufficient for core operational expenses.'
+
+  const trimmedNote = typeof customNote === 'string' ? customNote.trim() : ''
+  const isKnownUnpaidDuesNote =
+    trimmedNote.includes('ماہانہ رقم ادا نہیں کی') ||
+    trimmedNote.includes('کلیکشن اور سیونگ متاثر') ||
+    trimmedNote.toLowerCase().includes('did not pay their monthly dues')
+  const isKnownCctvNote =
+    trimmedNote.includes('115,000') &&
+    (trimmedNote.includes('سی سی ٹی وی') || trimmedNote.toLowerCase().includes('cctv'))
+
+  // Only display the shortfall note when Treasury Status is Deficit (never on Surplus)
+  const deficitNoteText = isDeficit
+    ? !trimmedNote || trimmedNote === defaultUrdu || isKnownUnpaidDuesNote
+      ? isUrdu
+        ? shortfallNoteUrdu
+        : shortfallNoteEnglish
+      : isKnownCctvNote
+      ? isUrdu
+        ? cctvNoteUrdu
+        : cctvNoteEnglish
+      : trimmedNote
+    : ''
+
+  const noteHasArabicScript = /[\u0600-\u06FF]/.test(deficitNoteText)
+
   return (
     <div
       style={{ perspective: 1200 }}
@@ -97,7 +133,7 @@ export default function DynamicAlertBanner({
       onPointerLeave={handlePointerLeave}
       className="w-full my-6 select-none [touch-action:pan-y]"
     >
-      <motion.div
+      <Motion.div
         ref={cardRef}
         initial={shouldReduceMotion ? false : { opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
@@ -133,7 +169,7 @@ export default function DynamicAlertBanner({
         >
           {/* Left Side: Icon & Notice */}
           <div className="flex items-start sm:items-center gap-4 flex-1">
-            <motion.div
+            <Motion.div
               whileHover={shouldReduceMotion ? {} : { rotate: isDeficit ? -8 : 8, scale: 1.08 }}
               transition={{ type: 'spring', damping: 16, stiffness: 300 }}
               onClick={handlePlayReaction}
@@ -145,7 +181,7 @@ export default function DynamicAlertBanner({
               title="Tap to hear reaction sound"
             >
               {isDeficit ? <AlertTriangle size={26} className="stroke-[2.5]" /> : <Sparkles size={26} />}
-            </motion.div>
+            </Motion.div>
 
             <div className="space-y-1.5 flex-1">
               <div className="flex items-center gap-2.5 flex-wrap">
@@ -235,7 +271,9 @@ export default function DynamicAlertBanner({
 
           {/* Right Side: Translation Notice */}
           <div
-            className={`border-t md:border-t-0 ${isUrdu ? 'md:border-r md:pr-6 text-right' : 'md:border-l md:pl-6 text-right'} ${
+            className={`border-t md:border-t-0 ${
+              isUrdu ? 'md:border-r md:pr-6 text-right' : 'md:border-l md:pl-6 text-left md:text-right'
+            } ${
               isDeficit ? 'border-amber-200 dark:border-amber-800/60' : 'border-emerald-200 dark:border-emerald-800/60'
             } pt-3 md:pt-0 flex-1`}
           >
@@ -255,14 +293,19 @@ export default function DynamicAlertBanner({
                     ? `Net Deficit: ${currency} ${absFormatted} — Operating gap recorded.`
                     : `Net Surplus: ${currency} ${absFormatted} — Added to reserve fund.`)}
             </p>
-            {customNote && customNote !== defaultUrdu && (
-              <p className={`text-xs sm:text-sm md:text-base font-bold text-slate-700 dark:text-slate-200 mt-2 leading-relaxed ${isUrdu ? 'font-urdu' : ''}`}>
-                {customNote}
+            {deficitNoteText && (
+              <p
+                dir={isUrdu || noteHasArabicScript ? 'rtl' : 'ltr'}
+                className={`text-xs sm:text-sm md:text-base font-bold text-slate-700 dark:text-slate-200 mt-2 leading-relaxed ${
+                  isUrdu || noteHasArabicScript ? 'font-urdu text-right' : 'font-sans'
+                }`}
+              >
+                {deficitNoteText}
               </p>
             )}
           </div>
         </div>
-      </motion.div>
+      </Motion.div>
     </div>
   )
 }

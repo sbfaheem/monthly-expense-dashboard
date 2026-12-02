@@ -155,9 +155,9 @@ export const VarianceItemCard = ({
 
             {/* Optional Moved to <category> arrow chip */}
             {item.movedToCategory && (
-              <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-amber-50/90 dark:bg-amber-900/30 text-amber-800 dark:text-amber-200 border border-amber-200/70 dark:border-amber-700/40 whitespace-nowrap">
-                <ArrowRight size={9} />
-                <span>
+              <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-md text-[11px] sm:text-[10px] font-bold bg-amber-50/90 dark:bg-amber-900/30 text-amber-800 dark:text-amber-200 border border-amber-200/70 dark:border-amber-700/40 max-w-full">
+                <ArrowRight size={10} className="shrink-0" />
+                <span className="break-words">
                   {isUrdu
                     ? translateCategory(item.movedToCategory, 'ur')
                     : `moved to ${item.movedToCategory}`}

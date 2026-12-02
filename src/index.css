@@ -1,11 +1,13 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&family=Noto+Sans+Arabic:wght@400;500;600;700&display=swap');
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
   --color-primary: #006600;
   --color-secondary-gold: #D4AF37;
-  --color-background-light: #f5f8f5;
-  --color-background-dark: #0f230f;
+  --color-background-light: #f8fafc;
+  --color-background-dark: #060913;
   --font-display: 'Inter', 'Manrope', system-ui, -apple-system, sans-serif;
   --font-sans: 'Inter', 'Manrope', system-ui, -apple-system, sans-serif;
   --font-mono: 'JetBrains Mono', 'Inter', ui-monospace, SFMono-Regular, monospace;
@@ -17,6 +19,26 @@ html {
   -webkit-overflow-scrolling: touch;
   -webkit-text-size-adjust: 100%;
   overflow-x: clip;
+}
+
+html.dark {
+  color-scheme: dark;
+  background-color: #060913;
+}
+
+html.dark body {
+  background-color: #060913;
+  color: #f8fafc;
+}
+
+html:not(.dark) {
+  color-scheme: light;
+  background-color: #f8fafc;
+}
+
+html:not(.dark) body {
+  background-color: #f8fafc;
+  color: #0f172a;
 }
 
 body {
@@ -132,3 +154,39 @@ body {
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+/* ─── Cirrel-Inspired Frosted Glass Surfaces (GPU Composited) ─── */
+.glass-panel,
+.glass-card {
+  transform: translate3d(0, 0, 0);
+  -webkit-transform: translate3d(0, 0, 0);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  will-change: transform, opacity;
+  transition: background-color 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+}
+
+/* Light Mode Frosted iPhone Glass */
+:root:not(.dark) .glass-panel,
+:root:not(.dark) .glass-card,
+.glass-panel,
+.glass-card {
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 8px 32px rgba(15, 23, 42, 0.06);
+}
+
+/* Dark Mode Frosted Glass */
+.dark .glass-panel,
+.dark .glass-card,
+:is(.dark *).glass-panel,
+:is(.dark *).glass-card {
+  background: rgba(15, 23, 42, 0.68) !important;
+  backdrop-filter: blur(24px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(180%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.09) !important;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45) !important;
+}
+
