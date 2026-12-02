@@ -65,10 +65,10 @@ const Header = ({ selectedMonth, selectedYear, onMonthChange, onYearChange, titl
     : selectedMonth?.substring(0, 3).toUpperCase()
 
   return (
-    <div className="flex flex-col 2xl:flex-row 2xl:items-center justify-between gap-3 sm:gap-4 w-full">
+    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 w-full">
       {/* Title & Subtitle */}
-      <div className="space-y-1 min-w-0">
-        <h1 className="text-base sm:text-xl md:text-2xl lg:text-3xl font-extrabold text-slate-900 dark:text-slate-100 tracking-tight leading-tight whitespace-nowrap inline-flex items-baseline flex-nowrap gap-1.5 sm:gap-2">
+      <div className="space-y-1 max-w-full">
+        <h1 className="text-[14px] min-[390px]:text-[15.5px] sm:text-xl md:text-2xl font-extrabold text-slate-900 dark:text-slate-100 tracking-tight leading-tight whitespace-nowrap inline-flex items-baseline flex-nowrap gap-1.5 sm:gap-2 max-w-full">
           {title ? (
             title
           ) : (
