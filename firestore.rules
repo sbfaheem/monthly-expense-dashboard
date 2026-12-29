@@ -89,6 +89,18 @@ service cloud.firestore {
       allow update, delete: if true;
     }
 
+    // ─── 7. Expense Sheet Import Audit Logs ──────────────────────
+    match /expense_import_logs/{logId} {
+      allow read: if true;
+      allow create: if request.resource.data.keys().hasAll(['monthKey', 'filename', 'timestamp'])
+                    && isValidString(request.resource.data.monthKey, 3, 50)
+                    && isSafeText(request.resource.data.monthKey)
+                    && isValidString(request.resource.data.filename, 1, 120)
+                    && isSafeText(request.resource.data.filename)
+                    && request.resource.data.timestamp is number;
+      allow update, delete: if false;
+    }
+
     // ─── Default Fallback: Deny Everything Else ───────────────────
     match /{document=**} {
       allow read, write: if false;

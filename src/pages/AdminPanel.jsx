@@ -1,9 +1,9 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, lazy, Suspense } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   LayoutDashboard, ListChecks, Camera, FileBarChart2, Settings, LogOut,
   Plus, Trash2, Pencil, Check, Eye, Save, Droplet, Clock, KeyRound, EyeOff, Sparkles, MessageSquare, BarChart3, Star, Share2,
-  ShieldCheck, Database, Download, Calendar, Lock, Menu, X, Landmark, Receipt
+  ShieldCheck, Database, Download, Calendar, Lock, Menu, X, Landmark, Receipt, Upload
 } from 'lucide-react'
 import {
   loadData, addExpense, updateExpense, deleteExpense,
@@ -27,6 +27,7 @@ import BankDetailsModal from '../components/BankDetailsModal'
 import WhatsAppBroadcastHub from '../components/WhatsAppBroadcastHub'
 import AnalyticsDashboard from '../components/AnalyticsDashboard'
 import AdminReconciliationTable from '../components/AdminReconciliationTable'
+const AdminExpenseSheetImporter = lazy(() => import('../components/AdminExpenseSheetImporter'))
 import { exportToCSV, printReport } from '../utils/export'
 import { predictNextWaterSupply } from '../utils/waterPrediction'
 import { APP_VERSION, APP_RELEASE_DATE } from '../config/version'
@@ -84,6 +85,7 @@ export default function AdminPanel() {
   const [passwordSaving, setPasswordSaving] = useState(false)
   const [showWhatsAppSnapshotModal, setShowWhatsAppSnapshotModal] = useState(false)
   const [showBankDetailsModal, setShowBankDetailsModal] = useState(false)
+  const [showSheetImporter, setShowSheetImporter] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
 
   useEffect(() => { setTempCctv(null) }, [selectedMonth, selectedYear])
@@ -670,6 +672,24 @@ export default function AdminPanel() {
 
         {activeTab === 'dashboard' && (
           <div className="space-y-8">
+            <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-gradient-to-r from-emerald-50/90 via-white to-indigo-50/80 dark:from-emerald-950/30 dark:via-slate-900 dark:to-indigo-950/30 border border-emerald-200/80 dark:border-emerald-800/40 shadow-xs">
+              <div className="min-w-0">
+                <p className="text-xs sm:text-sm font-black text-slate-900 dark:text-slate-100">
+                  Smart Expense Sheet Importer
+                </p>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
+                  Upload Excel/CSV, screenshot image, or PDF to preview, diff &amp; sync expenses for <strong className="text-primary">{currentMonthKey}</strong>
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowSheetImporter(true)}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-xs sm:text-sm font-black shadow-md shadow-emerald-600/20 transition-all active:scale-95 cursor-pointer shrink-0"
+              >
+                <Upload size={16} />
+                <span>Upload Expense Sheet / Image</span>
+              </button>
+            </div>
             <MonthlyVarianceBanner
               selectedMonth={currentMonthKey}
               allExpenses={data.expenses || []}
@@ -874,7 +894,17 @@ export default function AdminPanel() {
         {activeTab === 'expenses' && (
           <div className="space-y-6">
              <div className="bg-white dark:bg-slate-800 p-4 sm:p-6 rounded-2xl shadow-sm border border-primary/10">
-               <h3 className="text-lg font-bold text-slate-800 dark:text-slate-100 mb-4">{editingId ? 'Edit Expense' : 'Add New Expense'}</h3>
+               <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+                 <h3 className="text-lg font-bold text-slate-800 dark:text-slate-100">{editingId ? 'Edit Expense' : 'Add New Expense'}</h3>
+                 <button
+                   type="button"
+                   onClick={() => setShowSheetImporter(true)}
+                   className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-xs sm:text-sm font-black shadow-sm transition-all active:scale-95 cursor-pointer shrink-0"
+                 >
+                   <Upload size={15} />
+                   <span>Upload Expense Sheet / Image</span>
+                 </button>
+               </div>
                <form onSubmit={editingId ? handleEditSave : handleAddExpense} className="space-y-4">
                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                    <div>
@@ -1424,6 +1454,34 @@ export default function AdminPanel() {
         isOpen={showBankDetailsModal}
         onClose={() => setShowBankDetailsModal(false)}
       />
+
+      {/* Lazy-Loaded Multi-Format Expense Sheet / Image Importer */}
+      {showSheetImporter && (
+        <Suspense fallback={null}>
+          <AdminExpenseSheetImporter
+            isOpen={showSheetImporter}
+            onClose={() => setShowSheetImporter(false)}
+            selectedMonth={selectedMonth}
+            selectedYear={selectedYear}
+            existingExpenses={data.expenses || []}
+            existingRecords={data.monthlyRecords || []}
+            onCommitSuccess={async (result, importedMonth, importedYear) => {
+              const freshData = await loadData()
+              setData(freshData)
+              if (importedMonth && importedYear) {
+                setSelectedMonth(importedMonth)
+                setSelectedYear(importedYear)
+              }
+              if (result?.rolledBack) {
+                showNotif(`Rolled back ${result.monthKey} (${result.restoredCount} records restored).`)
+              } else {
+                showNotif(`Import saved: +${result.addedCount} added, ${result.updatedCount} updated, ${result.deletedCount} deleted.`)
+              }
+            }}
+          />
+        </Suspense>
+      )}
     </div>
+
   )
 }
