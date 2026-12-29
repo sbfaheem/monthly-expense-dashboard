@@ -8,9 +8,11 @@ import {
   X, Upload, FileSpreadsheet, Image as ImageIcon, FileText, Sparkles,
   CheckCircle2, AlertTriangle, Plus, Trash2, RotateCcw, Download,
   ChevronDown, ChevronUp, Settings2, ZoomIn, ZoomOut, RefreshCw,
-  ShieldAlert, ArrowRight, ArrowLeft, Eye, ListChecks, Loader2, Check
+  ShieldAlert, ArrowRight, ArrowLeft, Eye, EyeOff, ListChecks, Loader2, Check,
+  ExternalLink, PlugZap
 } from 'lucide-react'
 import { useLanguage } from '../context/LanguageContext'
+import MonthCalendarPicker from './MonthCalendarPicker'
 import {
   ADMIN_CATEGORIES,
   MONTHS,
@@ -24,6 +26,7 @@ import {
   getRuntimeVisionConfig,
   saveRuntimeVisionConfig,
   clearRuntimeVisionConfig,
+  testGeminiApiKey,
   downloadSampleTemplateXLSX,
   buildDefaultMonthDate,
   sanitizeText,
@@ -35,8 +38,6 @@ import {
   getRollbackSnapshot,
   downloadJSONFile,
 } from '../utils/expenseImportEngine'
-
-const YEARS = [2024, 2025, 2026, 2027, 2028, 2029, 2030]
 
 const fmtPKR = (n) => `PKR ${Math.round(Number(n || 0)).toLocaleString('en-PK')}`
 
@@ -64,12 +65,16 @@ export default function AdminExpenseSheetImporter({
   const [previewZoom, setPreviewZoom] = useState(1)
   const [mobilePane, setMobilePane] = useState('items') // 'items' | 'preview'
 
-  // AI Vision runtime config (sessionStorage only)
+  // AI Vision runtime config (sessionStorage default, optional localStorage on private admin PC)
   const [showVisionSettings, setShowVisionSettings] = useState(false)
   const [visionKeyInput, setVisionKeyInput] = useState('')
   const [visionModelInput, setVisionModelInput] = useState(DEFAULT_GEMINI_MODEL)
   const [visionSource, setVisionSource] = useState('none')
   const [preferOCR, setPreferOCR] = useState(false)
+  const [showVisionKey, setShowVisionKey] = useState(false)
+  const [rememberOnDevice, setRememberOnDevice] = useState(false)
+  const [testingKey, setTestingKey] = useState(false)
+  const [keyTestResult, setKeyTestResult] = useState(null)
 
   // Spreadsheet workbook & manual column mapping state
   const [workbookState, setWorkbookState] = useState(null) // { XLSX, workbook, sheetNames }
@@ -120,9 +125,12 @@ export default function AdminExpenseSheetImporter({
     setTargetMonth(selectedMonth || MONTHS[new Date().getMonth()])
     setTargetYear(selectedYear || new Date().getFullYear())
     const cfg = getRuntimeVisionConfig()
-    setVisionKeyInput(cfg.source === 'session' ? cfg.apiKey : '')
+    setVisionKeyInput(cfg.source === 'session' || cfg.source === 'device' ? cfg.apiKey : '')
     setVisionModelInput(cfg.model || DEFAULT_GEMINI_MODEL)
     setVisionSource(cfg.source)
+    setRememberOnDevice(cfg.source === 'device')
+    setShowVisionKey(false)
+    setKeyTestResult(null)
     setRollbackSnap(getRollbackSnapshot())
     setErrorMsg('')
   }, [isOpen, selectedMonth, selectedYear])
@@ -185,7 +193,11 @@ export default function AdminExpenseSheetImporter({
   }
 
   const handleSaveVisionConfig = () => {
-    saveRuntimeVisionConfig({ apiKey: visionKeyInput, model: visionModelInput })
+    saveRuntimeVisionConfig({
+      apiKey: visionKeyInput,
+      model: visionModelInput,
+      rememberOnDevice,
+    })
     const updated = getRuntimeVisionConfig()
     setVisionSource(updated.source)
     setShowVisionSettings(false)
@@ -195,8 +207,28 @@ export default function AdminExpenseSheetImporter({
     clearRuntimeVisionConfig()
     setVisionKeyInput('')
     setVisionModelInput(DEFAULT_GEMINI_MODEL)
+    setRememberOnDevice(false)
+    setKeyTestResult(null)
     const updated = getRuntimeVisionConfig()
     setVisionSource(updated.source)
+  }
+
+  const handleTestVisionKey = async () => {
+    setTestingKey(true)
+    setKeyTestResult(null)
+    try {
+      const cfg = getRuntimeVisionConfig()
+      const keyToTest = visionKeyInput.trim() || cfg.apiKey
+      const modelToTest = visionModelInput.trim() || cfg.model || DEFAULT_GEMINI_MODEL
+      const res = await testGeminiApiKey({ apiKey: keyToTest, model: modelToTest })
+      if (res.ok) {
+        setKeyTestResult({ ok: true, message: `Connected to ${res.model}` })
+      } else {
+        setKeyTestResult({ ok: false, message: res.error })
+      }
+    } finally {
+      setTestingKey(false)
+    }
   }
 
   const applySheetExtraction = (inspectObj, m = targetMonth, y = targetYear) => {
@@ -552,40 +584,23 @@ export default function AdminExpenseSheetImporter({
           {/* ─── STEP 1: Select Month & File ─── */}
           {step === 1 && (
             <div className="space-y-5 max-w-3xl mx-auto">
-              {/* Target Month & Template Row */}
-              <div className="glass-card p-4 rounded-2xl border border-slate-200/80 dark:border-white/10 flex flex-wrap items-center justify-between gap-4">
-                <div className="flex flex-wrap items-center gap-3">
-                  <div>
-                    <label className="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1">
-                      {isUrdu ? 'ٹارگٹ مہینہ' : 'Target Month'}
-                    </label>
-                    <select
-                      value={targetMonth}
-                      onChange={(e) => setTargetMonth(e.target.value)}
-                      className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-bold text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-primary"
-                    >
-                      {MONTHS.map((m) => (
-                        <option key={m} value={m}>{m}</option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1">
-                      {isUrdu ? 'سال' : 'Year'}
-                    </label>
-                    <select
-                      value={targetYear}
-                      onChange={(e) => setTargetYear(Number(e.target.value))}
-                      className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-bold text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-primary font-mono"
-                    >
-                      {YEARS.map((y) => (
-                        <option key={y} value={y}>{y}</option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="text-xs text-slate-500 dark:text-slate-400 pt-4">
+              {/* Target Month Calendar Picker & Template Row */}
+              <div className="glass-card p-4 rounded-2xl border border-slate-200/80 dark:border-white/10 flex flex-wrap items-center justify-between gap-4 relative z-20">
+                <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto">
+                  <MonthCalendarPicker
+                    selectedMonth={targetMonth}
+                    selectedYear={targetYear}
+                    activeAdminMonth={selectedMonth}
+                    activeAdminYear={selectedYear}
+                    existingExpenses={existingExpenses}
+                    onChange={(m, y) => {
+                      setTargetMonth(m)
+                      setTargetYear(y)
+                    }}
+                  />
+                  <div className="text-xs text-slate-500 dark:text-slate-400 font-semibold" dir="ltr">
                     {isUrdu
-                      ? `موجودہ اخراجات: ${stats.existingMonthCount}`
+                      ? `موجودہ اخراجات: ${stats.existingMonthCount} (${fmtPKR(stats.existingMonthTotal)})`
                       : `Existing rows: ${stats.existingMonthCount} (${fmtPKR(stats.existingMonthTotal)})`}
                   </div>
                 </div>
@@ -666,79 +681,142 @@ export default function AdminExpenseSheetImporter({
                   onClick={() => setShowVisionSettings((v) => !v)}
                   className="w-full px-4 py-3 flex items-center justify-between text-xs sm:text-sm font-black text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/5 cursor-pointer"
                 >
-                  <span className="flex items-center gap-2">
-                    <Settings2 size={16} className="text-indigo-500" />
-                    <span>{isUrdu ? 'AI ویژن سیٹنگز (اختیاری)' : 'AI Vision Settings (Optional)'}</span>
-                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                      visionSource !== 'none'
-                        ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
-                        : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
-                    }`}>
-                      {visionSource === 'session'
-                        ? 'Session Key Active'
-                        : visionSource === 'env'
-                        ? 'Env Key Active'
-                        : 'Offline OCR Mode'}
+                    <span className="flex items-center gap-2 flex-wrap">
+                      <Settings2 size={16} className="text-indigo-500 shrink-0" />
+                      <span>{isUrdu ? 'AI ویژن سیٹنگز (اختیاری)' : 'AI Vision Settings (Optional)'}</span>
+                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                        !preferOCR && visionSource !== 'none'
+                          ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                          : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
+                      }`}>
+                        {preferOCR || visionSource === 'none'
+                          ? '⚪ Offline OCR Mode'
+                          : visionSource === 'session'
+                          ? '🟢 AI Vision Ready (Session Key)'
+                          : visionSource === 'device'
+                          ? '🟢 AI Vision Ready (Device Key)'
+                          : '🟢 AI Vision Ready (Env Key)'}
+                      </span>
                     </span>
-                  </span>
-                  {showVisionSettings ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-                </button>
+                    {showVisionSettings ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                  </button>
 
-                {showVisionSettings && (
-                  <div className="p-4 pt-2 border-t border-slate-200/60 dark:border-white/10 space-y-3 text-xs">
-                    <p className="text-slate-500 dark:text-slate-400 leading-relaxed">
-                      <strong>Security Note:</strong> Keys entered here are stored <strong>only in browser sessionStorage</strong> (cleared automatically when this tab closes) and never committed to source control. Avoid exposing production API keys publicly — keep <code>VITE_GEMINI_API_KEY</code> in <code>.env.local</code> for admin-only builds or paste a temporary key here.
-                    </p>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <div>
-                        <label className="block font-bold text-slate-600 dark:text-slate-300 mb-1">Gemini API Key</label>
-                        <input
-                          type="password"
-                          value={visionKeyInput}
-                          onChange={(e) => setVisionKeyInput(e.target.value)}
-                          placeholder="AIza... (leave empty for offline OCR)"
-                          dir="ltr"
-                          className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-xs outline-none focus:ring-2 focus:ring-indigo-500"
-                        />
+                  {showVisionSettings && (
+                    <div className="p-4 pt-2 border-t border-slate-200/60 dark:border-white/10 space-y-3 text-xs">
+                      <p className="text-slate-500 dark:text-slate-400 leading-relaxed">
+                        <strong>Security Note:</strong> Keys default to <strong>sessionStorage</strong> (cleared when this tab closes) and are never committed to source control. For admin-only builds, keep <code>VITE_GEMINI_API_KEY</code> in <code>.env.local</code>.
+                      </p>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                          <label className="block font-bold text-slate-600 dark:text-slate-300 mb-1">Gemini API Key</label>
+                          <div className="relative">
+                            <input
+                              type={showVisionKey ? 'text' : 'password'}
+                              value={visionKeyInput}
+                              onChange={(e) => {
+                                setVisionKeyInput(e.target.value)
+                                setKeyTestResult(null)
+                              }}
+                              placeholder={visionSource === 'env' ? 'Using .env.local key (hidden)' : 'AIza... (leave empty for offline OCR)'}
+                              dir="ltr"
+                              className="w-full pl-3 pr-9 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-xs outline-none focus:ring-2 focus:ring-indigo-500"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setShowVisionKey((v) => !v)}
+                              aria-label={showVisionKey ? 'Hide API Key' : 'Show API Key'}
+                              className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
+                            >
+                              {showVisionKey ? <EyeOff size={15} /> : <Eye size={15} />}
+                            </button>
+                          </div>
+                          <a
+                            href="https://aistudio.google.com"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 mt-1.5 text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline"
+                          >
+                            <span>Get a key at Google AI Studio</span>
+                            <ExternalLink size={11} />
+                          </a>
+                        </div>
+                        <div>
+                          <label className="block font-bold text-slate-600 dark:text-slate-300 mb-1">Model Name</label>
+                          <input
+                            type="text"
+                            value={visionModelInput}
+                            onChange={(e) => {
+                              setVisionModelInput(e.target.value)
+                              setKeyTestResult(null)
+                            }}
+                            dir="ltr"
+                            className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-xs outline-none focus:ring-2 focus:ring-indigo-500"
+                          />
+                        </div>
                       </div>
-                      <div>
-                        <label className="block font-bold text-slate-600 dark:text-slate-300 mb-1">Model Name</label>
-                        <input
-                          type="text"
-                          value={visionModelInput}
-                          onChange={(e) => setVisionModelInput(e.target.value)}
-                          dir="ltr"
-                          className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-xs outline-none focus:ring-2 focus:ring-indigo-500"
-                        />
+
+                      <div className="space-y-2">
+                        <label className="flex items-center gap-2 font-semibold text-slate-600 dark:text-slate-300 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={rememberOnDevice}
+                            onChange={(e) => setRememberOnDevice(e.target.checked)}
+                            className="rounded text-indigo-600"
+                          />
+                          <span>Remember key in this browser (localStorage) — private admin PC only</span>
+                        </label>
+                        <label className="flex items-center gap-2 font-semibold text-slate-600 dark:text-slate-300 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={preferOCR}
+                            onChange={(e) => setPreferOCR(e.target.checked)}
+                            className="rounded text-indigo-600"
+                          />
+                          <span>Force zero-key offline OCR (tesseract.js) even if a key is set</span>
+                        </label>
                       </div>
+
+                      <div className="flex flex-wrap items-center gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={handleSaveVisionConfig}
+                          className="px-4 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold cursor-pointer"
+                        >
+                          {rememberOnDevice ? 'Save on Device' : 'Save for Session'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleTestVisionKey}
+                          disabled={testingKey}
+                          className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-bold cursor-pointer"
+                        >
+                          {testingKey ? <Loader2 size={13} className="animate-spin" /> : <PlugZap size={13} />}
+                          <span>{testingKey ? 'Testing...' : 'Test Key'}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleClearVisionConfig}
+                          className="px-4 py-1.5 rounded-xl bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold cursor-pointer"
+                        >
+                          Clear Key
+                        </button>
+                      </div>
+
+                      {keyTestResult && (
+                        <div
+                          dir="ltr"
+                          className={`px-3 py-2 rounded-xl text-[11px] font-bold flex items-center gap-2 border ${
+                            keyTestResult.ok
+                              ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-300/70'
+                              : 'bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border-rose-300/70'
+                          }`}
+                        >
+                          {keyTestResult.ok ? <CheckCircle2 size={14} className="shrink-0" /> : <AlertTriangle size={14} className="shrink-0" />}
+                          <span>{keyTestResult.ok ? `✓ ${keyTestResult.message}` : keyTestResult.message}</span>
+                        </div>
+                      )}
                     </div>
-                    <label className="inline-flex items-center gap-2 font-semibold text-slate-600 dark:text-slate-300 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={preferOCR}
-                        onChange={(e) => setPreferOCR(e.target.checked)}
-                        className="rounded text-indigo-600"
-                      />
-                      Force zero-key offline OCR (tesseract.js) even if a key is set
-                    </label>
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={handleSaveVisionConfig}
-                        className="px-4 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold cursor-pointer"
-                      >
-                        Save for Session
-                      </button>
-                      <button
-                        type="button"
-                        onClick={handleClearVisionConfig}
-                        className="px-4 py-1.5 rounded-xl bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold cursor-pointer"
-                      >
-                        Clear Key
-                      </button>
-                    </div>
-                  </div>
-                )}
+                  )}
               </div>
             </div>
           )}

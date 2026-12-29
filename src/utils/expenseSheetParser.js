@@ -27,6 +27,8 @@ export const SUPPORTED_PDF_TYPE = 'application/pdf'
 
 const SESSION_KEY_API = 'expense_import_gemini_key'
 const SESSION_KEY_MODEL = 'expense_import_gemini_model'
+const LOCAL_KEY_API = 'expense_import_gemini_device_key'
+const LOCAL_KEY_MODEL = 'expense_import_gemini_device_model'
 export const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash'
 
 // Flexible English & Urdu/Roman-Urdu header aliases
@@ -471,38 +473,63 @@ export function extractItemsFromSheetRows({
 }
 
 /**
- * Runtime AI Vision configuration (stored strictly in sessionStorage — never committed!)
+ * Runtime AI Vision configuration (priority: sessionStorage -> localStorage -> env var)
+ * Raw .env.local keys are never printed into form inputs.
  */
 export function getRuntimeVisionConfig() {
   let sessionKey = ''
   let sessionModel = ''
+  let deviceKey = ''
+  let deviceModel = ''
   try {
     sessionKey = sessionStorage.getItem(SESSION_KEY_API) || ''
     sessionModel = sessionStorage.getItem(SESSION_KEY_MODEL) || ''
   } catch {
     // sessionStorage unavailable
   }
+  try {
+    deviceKey = localStorage.getItem(LOCAL_KEY_API) || ''
+    deviceModel = localStorage.getItem(LOCAL_KEY_MODEL) || ''
+  } catch {
+    // localStorage unavailable
+  }
   const envKey = import.meta.env.VITE_GEMINI_API_KEY || ''
   const envModel = import.meta.env.VITE_GEMINI_MODEL || ''
 
+  const apiKey = (sessionKey || deviceKey || envKey || '').trim()
+  const model = (sessionModel || deviceModel || envModel || DEFAULT_GEMINI_MODEL).trim()
+  const source = sessionKey ? 'session' : deviceKey ? 'device' : envKey ? 'env' : 'none'
+
   return {
-    apiKey: (sessionKey || envKey || '').trim(),
-    model: (sessionModel || envModel || DEFAULT_GEMINI_MODEL).trim(),
-    source: sessionKey ? 'session' : envKey ? 'env' : 'none',
+    apiKey,
+    model,
+    source,
   }
 }
 
-export function saveRuntimeVisionConfig({ apiKey, model }) {
+export function saveRuntimeVisionConfig({ apiKey, model, rememberOnDevice = false }) {
+  const cleanKey = (apiKey || '').trim()
+  const cleanModel = (model || '').trim() || DEFAULT_GEMINI_MODEL
+
   try {
-    if (apiKey && apiKey.trim()) {
-      sessionStorage.setItem(SESSION_KEY_API, apiKey.trim())
-    } else {
+    if (rememberOnDevice) {
+      if (cleanKey) {
+        localStorage.setItem(LOCAL_KEY_API, cleanKey)
+      } else {
+        localStorage.removeItem(LOCAL_KEY_API)
+      }
+      localStorage.setItem(LOCAL_KEY_MODEL, cleanModel)
       sessionStorage.removeItem(SESSION_KEY_API)
-    }
-    if (model && model.trim()) {
-      sessionStorage.setItem(SESSION_KEY_MODEL, model.trim())
-    } else {
       sessionStorage.removeItem(SESSION_KEY_MODEL)
+    } else {
+      if (cleanKey) {
+        sessionStorage.setItem(SESSION_KEY_API, cleanKey)
+      } else {
+        sessionStorage.removeItem(SESSION_KEY_API)
+      }
+      sessionStorage.setItem(SESSION_KEY_MODEL, cleanModel)
+      localStorage.removeItem(LOCAL_KEY_API)
+      localStorage.removeItem(LOCAL_KEY_MODEL)
     }
   } catch {
     // ignore storage errors
@@ -515,6 +542,56 @@ export function clearRuntimeVisionConfig() {
     sessionStorage.removeItem(SESSION_KEY_MODEL)
   } catch {
     // ignore
+  }
+  try {
+    localStorage.removeItem(LOCAL_KEY_API)
+    localStorage.removeItem(LOCAL_KEY_MODEL)
+  } catch {
+    // ignore
+  }
+}
+
+/**
+ * Sends a lightweight ping to Gemini generateContent to verify API key & model availability
+ */
+export async function testGeminiApiKey({ apiKey, model = DEFAULT_GEMINI_MODEL }) {
+  const cleanKey = (apiKey || '').trim()
+  const cleanModel = (model || DEFAULT_GEMINI_MODEL).trim()
+  if (!cleanKey) {
+    return { ok: false, error: 'Enter a Gemini API key first (or keep VITE_GEMINI_API_KEY in .env.local).' }
+  }
+
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cleanModel)}:generateContent?key=${encodeURIComponent(cleanKey)}`
+  try {
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: 'Reply with OK' }] }],
+        generationConfig: { maxOutputTokens: 4, temperature: 0 },
+      }),
+    })
+
+    if (!response.ok) {
+      const errJson = await response.json().catch(() => null)
+      const apiMsg = errJson?.error?.message || ''
+      if (response.status === 400 || response.status === 403) {
+        return { ok: false, error: apiMsg || `Invalid API key or permission denied (HTTP ${response.status}).` }
+      }
+      if (response.status === 404) {
+        return { ok: false, error: apiMsg || `Model "${cleanModel}" not found (HTTP 404).` }
+      }
+      if (response.status === 429) {
+        return { ok: false, error: apiMsg || 'Quota exceeded (HTTP 429). Try again later or check billing/limits.' }
+      }
+      return { ok: false, error: apiMsg || `API error (HTTP ${response.status}).` }
+    }
+
+    const json = await response.json().catch(() => ({}))
+    const reply = (json?.candidates?.[0]?.content?.parts?.[0]?.text || 'OK').trim()
+    return { ok: true, model: cleanModel, reply }
+  } catch (err) {
+    return { ok: false, error: err?.message || 'Network error while testing Gemini API key.' }
   }
 }
 
