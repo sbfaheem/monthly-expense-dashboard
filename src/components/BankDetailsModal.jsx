@@ -636,6 +636,8 @@ export const BankDetailsModal = ({
                       <img
                         src={currentQr}
                         alt="Universal SBP Raast QR Code"
+                        loading="lazy"
+                        decoding="async"
                         className="w-24 h-24 sm:w-28 sm:h-28 rounded-lg object-contain block"
                       />
                     ) : (

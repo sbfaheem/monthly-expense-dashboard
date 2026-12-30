@@ -659,10 +659,10 @@ export const SummaryCards = ({
                       right: 0,
                       zIndex: cardZIndex,
                     }}
-                    className="cursor-pointer select-none will-change-transform"
+                    className="cursor-pointer select-none"
                   >
                     <div
-                      className={`rounded-3xl border-2 ${card.accentBorder} bg-gradient-to-b ${card.gradient} p-5 shadow-xl backdrop-blur-md transition-shadow relative overflow-visible`}
+                      className={`rounded-3xl border-2 ${card.accentBorder} bg-gradient-to-b ${card.gradient} p-5 shadow-xl transition-shadow relative overflow-visible`}
                       style={{
                         boxShadow: isSelected
                           ? '0 25px 45px -12px rgba(15, 23, 42, 0.30)'
@@ -870,4 +870,4 @@ export const SummaryCards = ({
   )
 }
 
-export default SummaryCards
+export default React.memo(SummaryCards)

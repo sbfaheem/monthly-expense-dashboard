@@ -29,7 +29,19 @@ const SESSION_KEY_API = 'expense_import_gemini_key'
 const SESSION_KEY_MODEL = 'expense_import_gemini_model'
 const LOCAL_KEY_API = 'expense_import_gemini_device_key'
 const LOCAL_KEY_MODEL = 'expense_import_gemini_device_model'
-export const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash'
+export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite'
+const DEPRECATED_GEMINI_MODELS = new Set(['gemini-2.5-flash'])
+
+/**
+ * Strips any leading "models/" prefix and upgrades deprecated default model names
+ */
+export function normalizeGeminiModel(rawModel) {
+  const cleaned = (rawModel || DEFAULT_GEMINI_MODEL).trim().replace(/^models\//i, '')
+  if (!cleaned || DEPRECATED_GEMINI_MODELS.has(cleaned.toLowerCase())) {
+    return DEFAULT_GEMINI_MODEL
+  }
+  return cleaned
+}
 
 // Flexible English & Urdu/Roman-Urdu header aliases
 export const COLUMN_ALIASES = {
@@ -62,7 +74,7 @@ const SUMMARY_KEYWORDS = [
   { key: 'openingBalance', patterns: [/\bopening\s*(bal|balance)?\b/i, /\bprevious\s*bal(ance)?\b/i, /\bb\/f\b/i, /افتتاحی/, /سابقہ بیلنس/] },
   { key: 'monthlyCollection', patterns: [/\bmonthly\s*collection\b/i, /\btotal\s*collection\b/i, /\breceipts?\s*total\b/i, /\bcollection\b/i, /کلیکشن/, /وصولی/, /جمع شدہ/] },
   { key: 'closingBalance', patterns: [/\bclosing\s*(bal|balance)?\b/i, /\bc\/f\b/i, /\bending\s*balance\b/i, /اختتامی/, /موجودہ بیلنس/] },
-  { key: 'netCashFlow', patterns: [/\bnet\s*cash\s*flow\b/i, /\bsurplus\s*\/?\s*deficit\b/i, /\bnet\s*saving\b/i, /خالص بچت/] },
+  { key: 'netCashFlow', patterns: [/\bnet\s*cash\s*flow\b/i, /\bsurplus\s*\/?\s*deficit\b/i, /\b(total|current|net)\s*(deficit|surplus|saving)\b/i, /خالص بچت/] },
   { key: 'saving', patterns: [/\btotal\s*saving\b/i, /\bsaving\b/i, /بچت/] },
   { key: 'statedTotalExpense', patterns: [/\bgrand\s*total\b/i, /\btotal\s*exp(ense|enses)?\b/i, /\bsub\s*-?\s*total\b/i, /^\s*total\b/i, /\btotal\s*amount\b/i, /کل خرچ/, /مجموعی خرچ/, /میزان/, /ٹوٹل/] },
 ]
@@ -484,12 +496,20 @@ export function getRuntimeVisionConfig() {
   try {
     sessionKey = sessionStorage.getItem(SESSION_KEY_API) || ''
     sessionModel = sessionStorage.getItem(SESSION_KEY_MODEL) || ''
+    if (sessionModel && DEPRECATED_GEMINI_MODELS.has(sessionModel.trim().replace(/^models\//i, '').toLowerCase())) {
+      sessionModel = DEFAULT_GEMINI_MODEL
+      sessionStorage.setItem(SESSION_KEY_MODEL, DEFAULT_GEMINI_MODEL)
+    }
   } catch {
     // sessionStorage unavailable
   }
   try {
     deviceKey = localStorage.getItem(LOCAL_KEY_API) || ''
     deviceModel = localStorage.getItem(LOCAL_KEY_MODEL) || ''
+    if (deviceModel && DEPRECATED_GEMINI_MODELS.has(deviceModel.trim().replace(/^models\//i, '').toLowerCase())) {
+      deviceModel = DEFAULT_GEMINI_MODEL
+      localStorage.setItem(LOCAL_KEY_MODEL, DEFAULT_GEMINI_MODEL)
+    }
   } catch {
     // localStorage unavailable
   }
@@ -497,7 +517,7 @@ export function getRuntimeVisionConfig() {
   const envModel = import.meta.env.VITE_GEMINI_MODEL || ''
 
   const apiKey = (sessionKey || deviceKey || envKey || '').trim()
-  const model = (sessionModel || deviceModel || envModel || DEFAULT_GEMINI_MODEL).trim()
+  const model = normalizeGeminiModel(sessionModel || deviceModel || envModel || DEFAULT_GEMINI_MODEL)
   const source = sessionKey ? 'session' : deviceKey ? 'device' : envKey ? 'env' : 'none'
 
   return {
@@ -509,7 +529,7 @@ export function getRuntimeVisionConfig() {
 
 export function saveRuntimeVisionConfig({ apiKey, model, rememberOnDevice = false }) {
   const cleanKey = (apiKey || '').trim()
-  const cleanModel = (model || '').trim() || DEFAULT_GEMINI_MODEL
+  const cleanModel = normalizeGeminiModel(model)
 
   try {
     if (rememberOnDevice) {
@@ -556,7 +576,7 @@ export function clearRuntimeVisionConfig() {
  */
 export async function testGeminiApiKey({ apiKey, model = DEFAULT_GEMINI_MODEL }) {
   const cleanKey = (apiKey || '').trim()
-  const cleanModel = (model || DEFAULT_GEMINI_MODEL).trim()
+  const cleanModel = normalizeGeminiModel(model)
   if (!cleanKey) {
     return { ok: false, error: 'Enter a Gemini API key first (or keep VITE_GEMINI_API_KEY in .env.local).' }
   }
@@ -652,7 +672,8 @@ export async function parseWithGeminiVision({
     '- Translate or keep item names concise (max 100 chars).',
   ].join('\n')
 
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`
+  const cleanModel = normalizeGeminiModel(model)
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cleanModel)}:generateContent?key=${encodeURIComponent(apiKey)}`
 
   const response = await fetch(endpoint, {
     method: 'POST',
@@ -789,20 +810,40 @@ export async function parseWithOfflineOCR({
     saving: null,
   }
 
-  // Matches lines ending with a currency-like numeric value: "Security Expense   205,914" or "Bulb Rs. 1,200/-"
-  const rowRegex = /^(.*?)\s+(?:Rs\.?|PKR)?\s*([\d,]+(?:\.\d{1,2})?)\s*(?:\/-)?\s*$/i
+  // 1) Clean end-of-line match: "Security Expense   205,914" or "Bulb Rs. 1,200/-"
+  const rowRegexEnd = /^(.*?)\s+(?:Rs\.?|PKR)?\s*(-?[\d,]+(?:\.\d{1,2})?)\s*(?:\/-)?\s*$/i
+  // 2) Multi-column / sidebar-layout match: "Security Expense  205,914  For any questions..."
+  const rowRegexInline = /^([A-Za-z][A-Za-z0-9\s&().,'/-]{1,52}?)\s+(?:Rs\.?|PKR)?\s*(-?(?:\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d{3,6}))\b/i
+  const noiseLineRegex = /^(date|item|description|amount|particulars|sr\.?\s*no|notes|point\s+of\s+contact|scope\s+of|nature\s+of|formulae|monthly\s+expense\s+sheet|for\s+any\s+questions|this\s+document|the\s+management|indicator|therefore|overview|collections\s+and)/i
+  const monthPrefixRegex = /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|january|february|march|april|june|july|august|september|october|november|december)\s*[,\s-]*\d{0,2}\s*[,\s-]*$/i
 
   lines.forEach((line, idx) => {
-    const cleanedLine = normalizeDigits(line).replace(/[|[\]{}]/g, ' ').replace(/\s+/g, ' ').trim()
-    const match = cleanedLine.match(rowRegex)
+    const cleanedLine = normalizeDigits(line).replace(/[|[\]{}«»_=]+/g, ' ').replace(/\s+/g, ' ').trim()
+    if (!cleanedLine || noiseLineRegex.test(cleanedLine)) return
+
+    let match = cleanedLine.match(rowRegexEnd)
+    let usedInlineFallback = false
+    if (!match) {
+      match = cleanedLine.match(rowRegexInline)
+      usedInlineFallback = Boolean(match)
+    }
     if (!match) return
 
-    let desc = match[1].replace(/^[\d.)\-\s]+/, '').trim()
-    const amountVal = parseAmount(match[2])
-    if (!desc || desc.length < 2 || amountVal === null || amountVal <= 0) return
+    let desc = match[1].replace(/^[\d.)\-\s:•*]+/, '').replace(/[:\-–—\s]+$/, '').trim()
+    const rawNumStr = match[2]
+    if (!desc || desc.length < 2) return
+    if (noiseLineRegex.test(desc)) return
+    // Ignore year numbers attached to month titles (e.g. "October 2026" or "December 01, 2025")
+    if (monthPrefixRegex.test(desc) && /^20\d{2}$/.test(rawNumStr.replace(/,/g, ''))) return
+    // Ignore phone numbers (e.g. 0301-3377675)
+    if (/^03\d{2}/.test(rawNumStr.replace(/[^\d]/g, ''))) return
+    // Ignore single-word numeric/formula fragments on inline fallback
+    if (usedInlineFallback && /\b(shb|contact|rizwan|effective|therefore|deficit|saving)\b/i.test(desc) && !detectSummaryKey(desc)) {
+      return
+    }
 
-    // Skip lines that look like pure dates or headers
-    if (/^(date|item|description|amount|particulars|sr\.?\s*no)/i.test(desc)) return
+    const amountVal = parseAmount(rawNumStr)
+    if (amountVal === null || !Number.isFinite(amountVal) || amountVal === 0) return
 
     const summaryKey = detectSummaryKey(desc)
     if (summaryKey) {
@@ -810,8 +851,14 @@ export async function parseWithOfflineOCR({
       return
     }
 
+    if (amountVal <= 0) return
+
     const sanitizedName = sanitizeText(sanitizeExpenseName(desc), 100)
-    const warnings = ['Extracted by offline OCR — please verify name & amount']
+    const warnings = [
+      usedInlineFallback
+        ? 'Extracted from multi-column OCR — please verify name & amount'
+        : 'Extracted by offline OCR — please verify name & amount',
+    ]
     if (desc.length > 100) warnings.push('Name truncated to 100 characters for Firestore rules')
 
     items.push({
@@ -822,7 +869,7 @@ export async function parseWithOfflineOCR({
       category: normalizeCategory('', sanitizedName),
       date: buildDefaultMonthDate(targetMonth, targetYear),
       description: '',
-      confidence: amountVal >= 100 ? 'medium' : 'low',
+      confidence: usedInlineFallback ? 'low' : (amountVal >= 100 ? 'medium' : 'low'),
       warnings,
     })
   })

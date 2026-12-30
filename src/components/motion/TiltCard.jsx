@@ -29,21 +29,19 @@ export const TiltCard = ({
   const cardRef = useRef(null)
   const shouldReduceMotion = useReducedMotion()
   const [isHovered, setIsHovered] = useState(false)
-  const [isMobileView, setIsMobileView] = useState(false)
+  const [canHoverTilt, setCanHoverTilt] = useState(false)
 
   useEffect(() => {
-    if (typeof window === 'undefined') return
-    const check = () => {
-      const coarse = window.matchMedia?.('(pointer: coarse)')?.matches
-      setIsMobileView(window.innerWidth < 768 || Boolean(coarse))
-    }
-    check()
-    window.addEventListener('resize', check)
-    return () => window.removeEventListener('resize', check)
+    if (typeof window === 'undefined' || !window.matchMedia) return
+    const mq = window.matchMedia('(hover: hover) and (pointer: fine)')
+    const update = () => setCanHoverTilt(Boolean(mq.matches))
+    update()
+    mq.addEventListener?.('change', update)
+    return () => mq.removeEventListener?.('change', update)
   }, [])
 
-  const effectiveTilt = isMobileView ? Math.min(maxTilt, mobileMaxTilt) : maxTilt
-  const effectiveRestingRotateY = isMobileView ? restingRotateY * 0.35 : restingRotateY
+  const effectiveTilt = canHoverTilt ? maxTilt : Math.min(0, mobileMaxTilt)
+  const effectiveRestingRotateY = canHoverTilt ? restingRotateY : 0
 
   const px = useMotionValue(0)
   const py = useMotionValue(0)
@@ -85,17 +83,15 @@ export const TiltCard = ({
   const sheenY = useTransform(smoothY, [-0.5, 0.5], [-30, 30])
 
   const handlePointerMove = (e) => {
-    if (shouldReduceMotion || !cardRef.current) return
+    if (shouldReduceMotion || !canHoverTilt || e.pointerType !== 'mouse' || !cardRef.current) return
     const rect = cardRef.current.getBoundingClientRect()
     if (!rect.width || !rect.height) return
-    const clientX = e.clientX ?? e.touches?.[0]?.clientX
-    const clientY = e.clientY ?? e.touches?.[0]?.clientY
-    if (clientX === undefined || clientY === undefined) return
-    px.set(Math.max(-0.5, Math.min(0.5, (clientX - rect.left) / rect.width - 0.5)))
-    py.set(Math.max(-0.5, Math.min(0.5, (clientY - rect.top) / rect.height - 0.5)))
+    px.set(Math.max(-0.5, Math.min(0.5, (e.clientX - rect.left) / rect.width - 0.5)))
+    py.set(Math.max(-0.5, Math.min(0.5, (e.clientY - rect.top) / rect.height - 0.5)))
   }
 
-  const handlePointerEnter = () => {
+  const handlePointerEnter = (e) => {
+    if (!canHoverTilt || e?.pointerType !== 'mouse') return
     setIsHovered(true)
   }
 
@@ -105,7 +101,7 @@ export const TiltCard = ({
     py.set(0)
   }
 
-  if (shouldReduceMotion) {
+  if (shouldReduceMotion || !canHoverTilt) {
     return (
       <div
         onClick={onClick}
@@ -138,7 +134,6 @@ export const TiltCard = ({
           rotateX,
           rotateY,
           transformStyle: 'preserve-3d',
-          willChange: 'transform, opacity',
           ...style,
         }}
         className={`relative w-full h-full rounded-3xl ${className}`}

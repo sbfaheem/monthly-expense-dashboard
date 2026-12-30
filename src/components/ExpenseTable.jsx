@@ -409,4 +409,4 @@ const ExpenseTable = ({
   )
 }
 
-export default ExpenseTable
+export default React.memo(ExpenseTable)

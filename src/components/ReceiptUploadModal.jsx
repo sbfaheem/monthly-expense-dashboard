@@ -491,6 +491,8 @@ export default function ReceiptUploadModal({
                   <img
                     src={previewUrl}
                     alt="Receipt preview"
+                    loading="lazy"
+                    decoding="async"
                     className="max-h-36 mx-auto rounded-xl object-contain border border-slate-200 dark:border-slate-700 shadow-sm"
                   />
                   <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 block">

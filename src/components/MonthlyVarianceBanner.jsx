@@ -87,11 +87,12 @@ function MonthlyVarianceBannerInner({
   const [isMobileViewport, setIsMobileViewport] = useState(false)
 
   useEffect(() => {
-    if (typeof window === 'undefined') return
-    const check = () => setIsMobileViewport(window.innerWidth < 640)
+    if (typeof window === 'undefined' || !window.matchMedia) return
+    const mq = window.matchMedia('(max-width: 639px)')
+    const check = () => setIsMobileViewport(Boolean(mq.matches))
     check()
-    window.addEventListener('resize', check)
-    return () => window.removeEventListener('resize', check)
+    mq.addEventListener?.('change', check)
+    return () => mq.removeEventListener?.('change', check)
   }, [])
 
   // Build ordered timeline steps from real computed variance data

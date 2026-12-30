@@ -17,7 +17,9 @@ export default function WaterSupplyTracker({
 
   const [now, setNow] = useState(() => new Date())
   useEffect(() => {
-    const id = setInterval(() => setNow(new Date()), 10000)
+    const id = setInterval(() => {
+      if (!document.hidden) setNow(new Date())
+    }, 30000)
     return () => clearInterval(id)
   }, [])
 
@@ -297,7 +299,7 @@ export default function WaterSupplyTracker({
 
               {/* Metric Cards Grid */}
               <div className="relative z-10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <div className="bg-white/5 border border-white/10 rounded-xl p-4 backdrop-blur-sm">
+                <div className="bg-slate-900/75 border border-white/10 rounded-xl p-4">
                   <div className="flex items-center gap-2 text-indigo-300 text-xs font-bold uppercase tracking-wider mb-2">
                     <Calendar size={14} />
                     <span>{t.expectedWindow}</span>
@@ -310,7 +312,7 @@ export default function WaterSupplyTracker({
                   </p>
                 </div>
 
-                <div className="bg-white/5 border border-white/10 rounded-xl p-4 backdrop-blur-sm">
+                <div className="bg-slate-900/75 border border-white/10 rounded-xl p-4">
                   <div className="flex items-center gap-2 text-blue-300 text-xs font-bold uppercase tracking-wider mb-2">
                     <Timer size={14} />
                     <span>{t.forecastedDuration}</span>
@@ -329,7 +331,7 @@ export default function WaterSupplyTracker({
                   </p>
                 </div>
 
-                <div className="bg-white/5 border border-white/10 rounded-xl p-4 backdrop-blur-sm">
+                <div className="bg-slate-900/75 border border-white/10 rounded-xl p-4">
                   <div className="flex items-center gap-2 text-teal-300 text-xs font-bold uppercase tracking-wider mb-2">
                     <TrendingUp size={14} />
                     <span>{t.supplyCadence}</span>
@@ -347,7 +349,7 @@ export default function WaterSupplyTracker({
                   </p>
                 </div>
 
-                <div className="bg-white/5 border border-white/10 rounded-xl p-4 backdrop-blur-sm">
+                <div className="bg-slate-900/75 border border-white/10 rounded-xl p-4">
                   <div className="flex items-center gap-2 text-amber-300 text-xs font-bold uppercase tracking-wider mb-2">
                     <Sparkles size={14} />
                     <span>{t.consistencyScore}</span>

@@ -628,6 +628,8 @@ export default function AdminReconciliationTable({
                   <img
                     src={activeProof.receiptUrl}
                     alt="Payment Slip Proof"
+                    loading="lazy"
+                    decoding="async"
                     className="max-w-full max-h-[52vh] sm:max-h-[60vh] object-contain rounded-xl shadow-2xl"
                   />
                 </div>

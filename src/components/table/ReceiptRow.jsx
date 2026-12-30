@@ -965,4 +965,4 @@ export const ReceiptRow = ({
   )
 }
 
-export default ReceiptRow
+export default React.memo(ReceiptRow)

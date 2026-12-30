@@ -15,7 +15,6 @@
 }
 
 html {
-  scroll-behavior: smooth;
   -webkit-overflow-scrolling: touch;
   -webkit-text-size-adjust: 100%;
   overflow-x: clip;
@@ -78,16 +77,20 @@ body {
   font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24; 
 }
 
-/* Frosted Glass Surface Helpers */
+/* Translucent Surface Helpers for Scrolling Content (Zero GPU Blur Stacking) */
 .glass-surface {
-  background: rgba(255, 255, 255, 0.60);
-  backdrop-filter: blur(20px) saturate(150%);
-  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  background: rgba(255, 255, 255, 0.88);
 }
 
 .dark .glass-surface,
 :is(.dark *).glass-surface {
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(15, 23, 42, 0.84);
+}
+
+/* Non-Scrolling Chrome Only (Sticky Header, Modals, Floating Dock) */
+.glass-chrome {
+  backdrop-filter: blur(14px) saturate(150%);
+  -webkit-backdrop-filter: blur(14px) saturate(150%);
 }
 
 /* Top-left white highlight 1px inner border */
@@ -155,38 +158,35 @@ body {
   scrollbar-width: none;
 }
 
-/* ─── Cirrel-Inspired Frosted Glass Surfaces (GPU Composited) ─── */
-.glass-panel,
-.glass-card {
-  transform: translate3d(0, 0, 0);
-  -webkit-transform: translate3d(0, 0, 0);
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
-  will-change: transform, opacity;
-  transition: background-color 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+/* Offscreen Paint & Layout Skipping */
+.cv-section {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 480px;
 }
 
-/* Light Mode Frosted iPhone Glass */
+/* ─── Tiered Translucent Glass Cards (60FPS Scroll-Safe, Zero Blur Stacking) ─── */
+.glass-panel,
+.glass-card {
+  transition: transform 0.2s ease, opacity 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
+}
+
+/* Light Mode Translucent Card */
 :root:not(.dark) .glass-panel,
 :root:not(.dark) .glass-card,
 .glass-panel,
 .glass-card {
-  background: rgba(255, 255, 255, 0.78);
-  backdrop-filter: blur(22px) saturate(180%);
-  -webkit-backdrop-filter: blur(22px) saturate(180%);
-  border: 1px solid rgba(255, 255, 255, 0.85);
-  box-shadow: 0 8px 32px rgba(15, 23, 42, 0.06);
+  background: rgba(255, 255, 255, 0.88);
+  border: 1px solid rgba(226, 232, 240, 0.9);
+  box-shadow: 0 8px 28px rgba(15, 23, 42, 0.06);
 }
 
-/* Dark Mode Frosted Glass */
+/* Dark Mode Translucent Card */
 .dark .glass-panel,
 .dark .glass-card,
 :is(.dark *).glass-panel,
 :is(.dark *).glass-card {
-  background: rgba(15, 23, 42, 0.68) !important;
-  backdrop-filter: blur(24px) saturate(180%) !important;
-  -webkit-backdrop-filter: blur(24px) saturate(180%) !important;
-  border: 1px solid rgba(255, 255, 255, 0.09) !important;
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45) !important;
+  background: rgba(15, 23, 42, 0.84) !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.4) !important;
 }
 

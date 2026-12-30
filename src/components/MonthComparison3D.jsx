@@ -924,4 +924,4 @@ export const MonthComparison3D = ({
   )
 }
 
-export default MonthComparison3D
+export default React.memo(MonthComparison3D)

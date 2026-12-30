@@ -1,5 +1,13 @@
-import { useEffect } from 'react'
 import gsap from 'gsap'
+import { ScrollTrigger } from 'gsap/ScrollTrigger'
+import { useGSAP } from '@gsap/react'
+
+// Configure GSAP & ScrollTrigger once at startup for 60FPS scroll performance
+if (typeof window !== 'undefined') {
+  gsap.registerPlugin(ScrollTrigger)
+  gsap.config({ force3D: true, nullTargetWarn: false })
+  ScrollTrigger.config({ ignoreMobileResize: true })
+}
 
 /**
  * Check if the user has requested reduced motion.
@@ -11,44 +19,41 @@ export const isReducedMotion = () => {
 
 /**
  * useStaggerReveal:
- * Stagger-reveals dashboard cards and rows smoothly.
- * (opacity: 0 -> 1, y: 16 -> 0, duration: 0.45, stagger: 0.05, ease: 'power3.out')
+ * Smoothly reveals dashboard cards with clean teardown via useGSAP.
+ * Animates only opacity & y (duration 0.35s, stagger 0.03s), clears transform/willChange on complete.
  */
 export function useStaggerReveal(containerRef, selector = '.glass-card', deps = []) {
-  useEffect(() => {
-    if (!containerRef?.current) return
+  useGSAP(
+    () => {
+      if (!containerRef?.current) return
+      const elements = containerRef.current.querySelectorAll(selector)
+      if (!elements || elements.length === 0) return
 
-    const elements = containerRef.current.querySelectorAll(selector)
-    if (!elements || elements.length === 0) return
+      if (isReducedMotion()) {
+        gsap.set(elements, { opacity: 1, y: 0 })
+        return
+      }
 
-    if (isReducedMotion()) {
-      gsap.set(elements, { opacity: 1, y: 0 })
-      return
-    }
-
-    const ctx = gsap.context(() => {
       gsap.fromTo(
         elements,
-        { opacity: 0, y: 16 },
+        { opacity: 0, y: 12 },
         {
           opacity: 1,
           y: 0,
-          duration: 0.45,
-          stagger: 0.05,
-          ease: 'power3.out',
-          clearProps: 'transform,opacity',
+          duration: 0.35,
+          stagger: 0.03,
+          ease: 'power2.out',
+          clearProps: 'transform,willChange,opacity',
         }
       )
-    }, containerRef)
-
-    return () => ctx.revert()
-  }, deps) // eslint-disable-line react-hooks/exhaustive-deps
+    },
+    { scope: containerRef, dependencies: deps }
+  )
 }
 
 /**
  * animateSidebarFold:
  * Smoothly animates sidebar width between 256px and 76px.
- * (duration: 0.35, ease: 'power3.inOut')
  */
 export function animateSidebarFold(sidebarEl, isCollapsed, onComplete) {
   if (!sidebarEl) return null
@@ -71,7 +76,6 @@ export function animateSidebarFold(sidebarEl, isCollapsed, onComplete) {
   const tl = gsap.timeline({ onComplete })
 
   if (isCollapsed) {
-    // Fade out labels first, then shrink width
     if (labelEls.length > 0) {
       tl.to(labelEls, {
         opacity: 0,
@@ -88,15 +92,16 @@ export function animateSidebarFold(sidebarEl, isCollapsed, onComplete) {
         width: 76,
         duration: 0.35,
         ease: 'power3.inOut',
+        clearProps: 'willChange',
       },
       '-=0.05'
     )
   } else {
-    // Expand width first, then fade in labels
     tl.to(sidebarEl, {
       width: 256,
       duration: 0.35,
       ease: 'power3.inOut',
+      clearProps: 'willChange',
     })
     if (labelEls.length > 0) {
       tl.set(labelEls, { display: 'inline', opacity: 0 })
@@ -136,6 +141,7 @@ export function animateActivePill(pillEl, targetBtnEl) {
     opacity: 1,
     duration: 0.3,
     ease: 'power2.out',
+    clearProps: 'willChange',
   })
 }
 
@@ -146,7 +152,7 @@ export function animateActivePill(pillEl, targetBtnEl) {
 export function animateNumberCounter(
   el,
   targetValue,
-  { duration = 0.7, prefix = '', suffix = '', formatter = (n) => Number(n).toLocaleString('en-PK') } = {}
+  { duration = 0.6, prefix = '', suffix = '', formatter = (n) => Number(n).toLocaleString('en-PK') } = {}
 ) {
   if (!el) return null
   const numTarget = Number(targetValue) || 0
@@ -156,7 +162,6 @@ export function animateNumberCounter(
     return null
   }
 
-  // Parse existing number if present
   const currentText = el.textContent.replace(/[^0-9.-]/g, '')
   const startValue = currentText ? Number(currentText) : 0
 

@@ -202,22 +202,27 @@ export default function ViewerDashboard() {
     return () => window.removeEventListener('open_command_finder', handleOpenFinder)
   }, [])
 
-  // Auto-track active section on scroll
+  // Auto-track active section via IntersectionObserver (zero scroll-event overhead)
   useEffect(() => {
     const sectionIds = ['overview', 'water-supply', 'comparison-charts', 'expense-table', 'admin-ledger', 'feedback']
-    const handleScroll = () => {
-      const scrollPos = window.scrollY + 140
-      for (let i = sectionIds.length - 1; i >= 0; i--) {
-        const el = document.getElementById(sectionIds[i])
-        if (el && el.offsetTop <= scrollPos) {
-          setActiveSection(sectionIds[i])
-          break
+    if (typeof IntersectionObserver === 'undefined') return
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((e) => e.isIntersecting)
+          .sort((a, b) => b.intersectionRatio - a.intersectionRatio)
+        if (visible[0]?.target?.id) {
+          setActiveSection(visible[0].target.id)
         }
-      }
-    }
-    window.addEventListener('scroll', handleScroll, { passive: true })
-    return () => window.removeEventListener('scroll', handleScroll)
-  }, [])
+      },
+      { rootMargin: '-20% 0px -55% 0px', threshold: [0.05, 0.25, 0.5] }
+    )
+    sectionIds.forEach((id) => {
+      const el = document.getElementById(id)
+      if (el) observer.observe(el)
+    })
+    return () => observer.disconnect()
+  }, [displayMode, isAdmin])
 
   useEffect(() => {
     loadData().then(freshData => {
@@ -652,7 +657,7 @@ export default function ViewerDashboard() {
       <AmbientOrbsBackground />
 
       {/* Top Navigation Bar */}
-      <header className="sticky top-0 z-50 w-full border-b border-primary/10 dark:border-white/10 bg-white/85 dark:bg-[#060913]/85 backdrop-blur-xl">
+      <header className="sticky top-0 z-50 w-full border-b border-primary/10 dark:border-white/10 bg-white/85 dark:bg-[#060913]/85 glass-chrome">
         <div className="flex items-center justify-between gap-2 sm:gap-3 px-2.5 sm:px-6 lg:px-10 py-2.5 sm:py-3 w-full">
           {/* Brand & Status (Left) */}
           <div className="flex items-center gap-2 sm:gap-3 text-primary flex-shrink-0 min-w-0">
@@ -1126,7 +1131,7 @@ export default function ViewerDashboard() {
 
             {/* ================= SUPER ADMIN RECONCILIATION ENGINE (?admin=true) ================= */}
             {isAdmin && (
-              <section id="admin-ledger" className="bg-slate-50/80 dark:bg-slate-900/60 p-4 sm:p-6 rounded-3xl border-2 border-amber-500/40 shadow-lg">
+              <section id="admin-ledger" className="cv-section bg-slate-50/90 dark:bg-slate-900/85 p-4 sm:p-6 rounded-3xl border-2 border-amber-500/40 shadow-lg" style={{ containIntrinsicSize: 'auto 560px' }}>
                 <div className="flex items-center justify-between mb-2">
                   <div className="flex items-center gap-2">
                     <span className="size-2 rounded-full bg-amber-500 animate-pulse" />
@@ -1147,7 +1152,7 @@ export default function ViewerDashboard() {
             )}
 
             {/* Water Supply Tracker */}
-            <section id="water-supply">
+            <section id="water-supply" className="cv-section" style={{ containIntrinsicSize: 'auto 420px' }}>
               <WaterSupplyTracker
                 simplified={displayMode === 'simplified'}
                 entries={(() => {
@@ -1164,7 +1169,7 @@ export default function ViewerDashboard() {
 
             {/* Detailed Report Only: 3D Month-over-Month Comparison & Multi-Range Charts */}
             {displayMode === 'detailed' && (
-              <section id="comparison-charts" className="space-y-8">
+              <section id="comparison-charts" className="cv-section space-y-8" style={{ containIntrinsicSize: 'auto 920px' }}>
                 <MonthComparison3D
                   previousMonth={previousMonthData}
                   currentMonth={currentMonthData}
@@ -1183,7 +1188,7 @@ export default function ViewerDashboard() {
             )}
 
             {/* Visual-First Expense List (Simplified vs Full MoM Table in Detailed) */}
-            <section id="expense-table">
+            <section id="expense-table" className="cv-section" style={{ containIntrinsicSize: 'auto 640px' }}>
               <ExpenseTable
                 simplified={displayMode === 'simplified'}
                 expenses={monthlyExpenses}
@@ -1196,7 +1201,7 @@ export default function ViewerDashboard() {
             </section>
 
             {/* Scope, Governance, Contacts & Resident Reviews */}
-            <section id="feedback" className="space-y-8">
+            <section id="feedback" className="cv-section space-y-8" style={{ containIntrinsicSize: 'auto 520px' }}>
               {displayMode === 'simplified' ? (
                 /* Simplified View: Single Merged "Need Help? Call or WhatsApp" Card */
                 <ManagementContactsSection

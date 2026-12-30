@@ -87,6 +87,8 @@ export default function AdminExpenseSheetImporter({
   const [parseProgress, setParseProgress] = useState({ stage: '', pct: 0 })
   const [parserUsed, setParserUsed] = useState('')
   const [fallbackNotice, setFallbackNotice] = useState('')
+  const [ocrRawText, setOcrRawText] = useState('')
+  const [showRawOcr, setShowRawOcr] = useState(false)
   const [errorMsg, setErrorMsg] = useState('')
 
   // Staged items, summary detection & import mode
@@ -188,6 +190,8 @@ export default function AdminExpenseSheetImporter({
     setSyncCollection(false)
     setParserUsed('')
     setFallbackNotice('')
+    setOcrRawText('')
+    setShowRawOcr(false)
     setErrorMsg('')
     setCommitResult(null)
   }
@@ -302,6 +306,8 @@ export default function AdminExpenseSheetImporter({
         setSyncOpening(result.summary?.openingBalance !== null)
         setSyncCollection(result.summary?.monthlyCollection !== null)
         setParserUsed(result.parser === 'ai_vision' ? `AI Vision (${result.model || activeModel})` : 'Offline OCR (tesseract.js)')
+        setOcrRawText(result.rawText || '')
+        setShowRawOcr((result.items || []).length === 0 && Boolean(result.rawText))
         if (result.fallbackReason) {
           setFallbackNotice(result.fallbackReason)
         }
@@ -936,11 +942,45 @@ export default function AdminExpenseSheetImporter({
           {/* ─── STEP 3: Interactive Staging, Preview & Diff Table ─── */}
           {step === 3 && (
             <div className="space-y-4">
-              {/* Fallback notice */}
+              {/* Fallback notice with quick AI Vision key button */}
               {fallbackNotice && (
-                <div className="px-4 py-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300/70 text-amber-800 dark:text-amber-200 text-xs font-bold flex items-center gap-2">
-                  <AlertTriangle size={15} className="shrink-0" />
-                  <span>{fallbackNotice}</span>
+                <div className="px-4 py-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300/70 text-amber-800 dark:text-amber-200 text-xs font-bold flex flex-wrap items-center justify-between gap-2">
+                  <span className="flex items-center gap-2">
+                    <AlertTriangle size={15} className="shrink-0" />
+                    <span>{fallbackNotice}</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStep(1)
+                      setShowVisionSettings(true)
+                    }}
+                    className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-black cursor-pointer shrink-0"
+                  >
+                    <Settings2 size={12} /> Configure AI Vision Key
+                  </button>
+                </div>
+              )}
+
+              {/* Collapsible Raw OCR Text Inspector */}
+              {ocrRawText && (
+                <div className="glass-card rounded-2xl border border-slate-200/80 dark:border-white/10 overflow-hidden">
+                  <button
+                    type="button"
+                    onClick={() => setShowRawOcr((v) => !v)}
+                    className="w-full px-3.5 py-2 flex items-center justify-between text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5 cursor-pointer"
+                  >
+                    <span>Raw OCR Text ({ocrRawText.split(/\r?\n/).filter((l) => l.trim()).length} lines detected)</span>
+                    {showRawOcr ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                  </button>
+                  {showRawOcr && (
+                    <pre
+                      dir="ltr"
+                      className="max-h-40 overflow-auto p-3 pt-1 text-[11px] font-mono text-slate-700 dark:text-slate-200 bg-slate-50/80 dark:bg-slate-950/60 border-t border-slate-200/60 dark:border-white/10 whitespace-pre-wrap"
+                    >
+                      {ocrRawText}
+                    </pre>
+                  )}
                 </div>
               )}
 
@@ -1217,6 +1257,8 @@ export default function AdminExpenseSheetImporter({
                         <img
                           src={previewUrl}
                           alt="Uploaded Expense Sheet"
+                          loading="lazy"
+                          decoding="async"
                           className="rounded-lg shadow-sm transition-transform origin-top-left"
                           style={{ transform: `scale(${previewZoom})`, maxWidth: 'none', width: '100%' }}
                         />
